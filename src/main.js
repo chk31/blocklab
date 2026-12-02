@@ -228,7 +228,7 @@ function decode(str){str=str.trim();if(!str.startsWith('B1.'))throw new Error('B
 
 /* ---------------- app state ---------------- */
 let world=newWorld(4,'sq');
-const ui={tool:'T',rot:0,owner:0,mode:'timing',sweepT:3,swStep:0,swDir:1,swAcc:0,pos:16,dir:1,guide:'none',speed:1,restore:false,hover:null,touchPrev:null,ghosts:[],ver:0,bulk:null,bulkRunning:false,statusLock:0,rndN:12,tab:'t',rdN:10,rdGap:6,winTab:'shoot',drag:null,view:(()=>{try{return localStorage.getItem('tamatori-blocklab-view')==='flat'?'flat':'persp'}catch(e){return'persp'}})()};
+const ui={tool:'T',rot:0,owner:0,mode:'timing',sweepT:3,swStep:0,swDir:1,swAcc:0,pos:16,dir:1,guide:'none',speed:1,restore:false,hover:null,touchPrev:null,ghosts:[],ver:0,bulk:null,bulkRunning:false,rndN:12,tab:'t',rdN:10,rdGap:6,winTab:'shoot',drag:null,view:(()=>{try{return localStorage.getItem('tamatori-blocklab-view')==='flat'?'flat':'persp'}catch(e){return'persp'}})()};
 let undoS=[],redoS=[],live=null,vcache={key:'',msg:''};
 function snap(){return JSON.stringify({N:world.N,grid:world.grid,shift:world.shift,pieces:world.pieces,nextId:world.nextId,seed:world.seed})}
 function restoreSnap(s){const o=JSON.parse(s);const gc=o.grid!==world.grid;Object.assign(world,{N:o.N,grid:o.grid,shift:o.shift,pieces:o.pieces,nextId:o.nextId,seed:o.seed,cs:null});if(gc)gridChanged();changed()}
@@ -398,6 +398,7 @@ function liveTick(){live.t++;while(live.q.length&&live.q[0].t<=live.t){const z=l
 function runInstant(){let n=0;while(liveBusy()&&n<40000){liveTick();n++;world.ev=world.ev.filter(e=>e.t==='boom'||e.t==='break'||e.t==='goal')}consumeEvents(true);settleDone();endAll()}
 function shoot(){
   if(ui.bulkRunning)return;
+  if(ui.rdOn)return dropRandom();
   const[st,dr]=curAim();ensureLive();fireNow(st,dr);
   if(ui.speed===0)runInstant();
   else setStatus(`発射! ${st+1}段目・${dr>0?'右':'左'}向き(落下中 ${world.balls.length}球)`);
@@ -463,17 +464,17 @@ function icon(t){
 }
 function dirText(){const t=ui.tool;if(t==='erase')return'消すブロックをクリック';if(isTet(t))return`${ui.rot*GRIDS[world.grid].rotDeg}°`;if(!GIM[t])return'—';const d=GIM[t].dirs,s=ui.rot%2===0;if(d==='none')return'向きはありません';if(d==='spin')return s?'時計回り':'反時計回り';return t==='toggle'?(s?'最初は右':'最初は左'):(s?'右へ出す':'左へ出す')}
 function rotate(d){const n=GRIDS[world.grid].rotN;if(isTet(ui.tool))ui.rot=(ui.rot+d+n)%n;else if(GIM[ui.tool]&&GIM[ui.tool].dirs!=='none')ui.rot=ui.rot%2===0?1:0;else return;previewKey='';refreshUI()}
-function setStatus(m,bad,soft){if(soft&&ui.statusLock>performance.now())return;$('status').textContent=m;$('status').classList.toggle('bad',!!bad);if(!soft)ui.statusLock=performance.now()+2000}
-function chipsHTML(extra){return[...Array(world.N).keys()].map(i=>`<span class="chip" style="--c:${PC[i]}"><b></b>${world.tally[i]}</span>`).join('')+`<span class="chip">${extra||'#'+hashOf(world)}</span>`}
+// 置けない理由などのエラーだけを短く表示する(通常の案内は出さない)
+let toastT=0;function setStatus(m,bad,soft){if(!bad||soft)return;const el=$('status');el.textContent=m;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true},1800)}
+function chipsHTML(){return[...Array(world.N).keys()].map(i=>`<span class="chip" style="--c:${PC[i]}"><b></b>${world.tally[i]}</span>`).join('')}
 function buildParams(){$('params').innerHTML=PARAMS.map(([k,lab,unit,mn,mx,st])=>`<label class="rng"><span>${lab}</span><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}"><output data-o="${k}"></output></label>`).join('')}
 function syncParams(){PARAMS.forEach(([k,,unit,,,st])=>{const i=document.querySelector(`#params input[data-k="${k}"]`),o=document.querySelector(`#params output[data-o="${k}"]`);if(!i)return;i.value=RS[k];const dp=String(st).includes('.')?String(st).split('.')[1].length:0;o.textContent=(+RS[k]).toFixed(dp)+(unit||'');o.style.color=RS[k]!==RS0[k]?'var(--pink)':''})}
 const on2=(sel,f)=>document.querySelectorAll(sel).forEach(b=>b.classList.toggle('on',f(b.dataset.v)));
-function dirShort(){const t=ui.tool;if(isTet(t))return(ui.rot*GRIDS[world.grid].rotDeg)+'°';if(GIM[t]){const d=GIM[t].dirs,sd=ui.rot%2===0;if(d==='spin')return sd?'右回り':'左回り';if(d==='side')return sd?'右':'左'}return'—'}
 function refreshUI(){
   const tb=t=>`<button class="tool${t===ui.tool?' on':''}${GIM[t]?' g':''}" data-t="${t}">${icon(t)}${t==='erase'?'消す':TET[t]?t:HEXT[t]?t:GIM[t].name}</button>`;
   $('tools').innerHTML=(ui.tab==='g'?Object.keys(GIM):tetKinds()).map(tb).join('')+tb('erase');
   $('owners').innerHTML=[...Array(world.N).keys()].map(i=>`<button class="${i===ui.owner?'on':''}" style="--c:${PC[i]}" data-o="${i}" aria-label="${PN[i]}">${PN[i]}</button>`).join('');
-  $('dirTxt').textContent=dirShort();on2('#tabSeg button',v=>v===ui.tab);
+  on2('#tabSeg button',v=>v===ui.tab);
   const on=on2;
   on('#modeSeg button',v=>v===ui.mode);on('#sweepSeg button',v=>+v===ui.sweepT);on('#dirSeg button',v=>+v===ui.dir);on('#guideSeg button',v=>v===ui.guide);on('#speedSeg button',v=>+v===ui.speed);on('#nSeg button',v=>+v===world.N);on('#gridSeg button',v=>v===world.grid);on('#rndSeg button',v=>+v===ui.rndN);
   $('timingBox').hidden=ui.mode!=='timing';$('pickBox').hidden=ui.mode!=='pick';
@@ -481,9 +482,9 @@ function refreshUI(){
   $('shiftSeg').innerHTML=[...Array(world.N).keys()].map(i=>`<button data-v="${i}" class="${i===world.shift?'on':''}">${i}</button>`).join('');
   $('legend').innerHTML=[...Array(world.N).keys()].map(i=>`<span style="--c:${PC[i]}">${PN[i]}</span>`).join('')+'<span style="--c:#c3c9e0">捕獲</span><span style="--c:#3a3f5c">消滅</span>';
   $('seedTxt').textContent='シード '+world.seed;syncParams();
-  $('chips').innerHTML=chipsHTML(live?`落下中 ${world.balls.length}球`:null);
+  $('chips').innerHTML=chipsHTML();$('hashTxt').textContent='盤面ハッシュ #'+hashOf(world);
   $('restore').checked=ui.restore;$('undo').disabled=!undoS.length;$('redo').disabled=!redoS.length;
-  $('fabShoot').disabled=ui.bulkRunning;
+  $('fabShoot').disabled=ui.bulkRunning;$('fabShoot').textContent=ui.rdOn?`撃つ!×${ui.rdN}`:'撃つ!';$('rdOn').checked=!!ui.rdOn;
   $('placeBtn').disabled=!(ui.touchPrev&&placing())||!!live;const rt=placing()&&(isTet(ui.tool)||GIM[ui.tool].dirs!=='none');$('rotL').disabled=$('rotR').disabled=!rt;$('rdNO').textContent=ui.rdN+'球';$('rdN').value=ui.rdN;on2('#rdGapSeg button',v=>+v===ui.rdGap);document.querySelectorAll('#wtabs button').forEach(b=>b.classList.toggle('on',b.dataset.s===sheetOpen));
   renderSaves();
 }
@@ -493,7 +494,7 @@ $('tools').addEventListener('click',e=>{const b=e.target.closest('.tool');if(b)p
 $('tabSeg').onclick=e=>{const v=e.target.dataset.v;if(v){ui.tab=v;refreshUI();$('tools').scrollLeft=0}};
 $('rdN').oninput=e=>{ui.rdN=+e.target.value;refreshUI()};
 $('rdGapSeg').onclick=e=>{const v=e.target.dataset.v;if(v!=null){ui.rdGap=+v;refreshUI()}};
-$('rdB').onclick=dropRandom;
+$('rdOn').onchange=e=>{ui.rdOn=e.target.checked;refreshUI()};
 $('owners').addEventListener('click',e=>{const b=e.target.closest('button');if(b){ui.owner=+b.dataset.o;previewKey='';refreshUI()}});
 $('rotL').onclick=()=>rotate(-1);$('rotR').onclick=()=>rotate(1);
 $('modeSeg').onclick=e=>{const v=e.target.dataset.v;if(v){ui.mode=v;refreshUI();drawBulk()}};
@@ -603,7 +604,7 @@ new ResizeObserver(fit).observe(view);new ResizeObserver(fit).observe($('bottom'
 let last=performance.now(),chipT=0;
 function frame(t){
   const dt=Math.min(.05,(t-last)/1000);last=t;
-  if(live){const n=ui.speed||1;for(let k=0;k<n&&liveBusy();k++){liveTick();consumeEvents(true);if(world.done.length)settleDone()}if(!liveBusy())endAll();else if(t>chipT){chipT=t+150;$('chips').innerHTML=chipsHTML(`落下中 ${world.balls.length}球`)}}
+  if(live){const n=ui.speed||1;for(let k=0;k<n&&liveBusy();k++){liveTick();consumeEvents(true);if(world.done.length)settleDone()}if(!liveBusy())endAll();else if(t>chipT){chipT=t+150;$('chips').innerHTML=chipsHTML()}}
   if(ui.mode==='timing'){ui.swAcc+=dt*60;let moved=false;while(ui.swAcc>=ui.sweepT){ui.swAcc-=ui.sweepT;ui.swStep+=ui.swDir;if(ui.swStep>32){ui.swStep=31;ui.swDir=-1}else if(ui.swStep<0){ui.swStep=1;ui.swDir=1}moved=true}if(moved&&sheetOpen==='bulk')drawBulk()}
   syncPieces();syncBalls();
   for(const p of world.pieces)if(p._f>0)p._f=Math.max(0,p._f-dt*5);

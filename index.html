@@ -14,7 +14,7 @@
   <section class="stage" id="stage">
     <div id="view"></div>
     <div class="hud" id="hud">
-      <div class="row" style="gap:8px;flex-wrap:nowrap"><div class="logo"><i></i>ブロックラボ</div><button class="chip vbtn" id="viewBtn" title="視点を切り替え (V)">視点:見上げ</button></div>
+      <div class="row" style="gap:8px;flex-wrap:nowrap"><button class="chip vbtn" id="viewBtn" title="視点を切り替え (V)">視点:見上げ</button></div>
       <div class="chips" id="chips"></div>
     </div>
     <div class="win" id="win" hidden>
@@ -29,18 +29,16 @@
           <div id="timingBox">
             <div class="sub">発射台の往復の速さ</div>
             <div class="seg" id="sweepSeg"><button data-v="6">ゆっくり</button><button data-v="3">ふつう</button><button data-v="2">はやい</button></div>
-            <p class="note">発射台は左右に往復しています。押した瞬間の段(33段)から、発射台の向きに少し流れながら落ちます。</p>
           </div>
           <div id="pickBox" hidden>
             <label class="rng" style="margin-top:12px">段<input type="range" id="pos" min="0" max="32" value="16"><output id="posO"></output></label>
             <div class="sub">発射台の向き(横に流れる向き)</div>
             <div class="seg" id="dirSeg"><button data-v="-1">← 左向き</button><button data-v="1">右向き →</button></div>
           </div>
-          <div class="sub">ランダムな位置から落とす</div>
+          <label class="sw" style="margin-top:14px"><input type="checkbox" id="rdOn"><i></i>発射でランダムに落とす</label>
           <label class="rng"><span>個数</span><input type="range" id="rdN" min="1" max="40" value="10"><output id="rdNO"></output></label>
           <div class="sub">落とす間隔</div>
           <div class="seg" id="rdGapSeg"><button data-v="0">同時</button><button data-v="6">0.1秒</button><button data-v="18">0.3秒</button><button data-v="60">1秒</button></div>
-          <div class="row" style="margin-top:10px"><button class="btn y grow" id="rdB">ランダムに落とす</button></div>
           <div class="sub">照準ガイド</div>
           <div class="seg" id="guideSeg"><button data-v="full">全軌道</button><button data-v="first">最初の衝突まで</button><button data-v="none">なし</button></div>
           <div class="sub">再生速度</div>
@@ -51,54 +49,49 @@
           </div>
         </div>
         <div data-s="bulk" hidden>
-          <p class="note" style="margin:0 0 8px">33段×2方向の66通りを撃って、入るゴールを色で表示します。上の段が右向き、下の段が左向き。マスを押すとその照準に合わせます(段を指定モードに切り替わります)。</p>
           <canvas id="bulk" width="330" height="80"></canvas>
           <div class="prog"><i id="progI"></i></div>
           <div class="legend" id="legend"></div>
           <div class="row" style="margin-top:10px"><button class="btn m grow" id="bulkRun">検証する</button></div>
         </div>
         <div data-s="board" hidden>
-          <div class="sub" style="margin-top:0">グリッド(切り替えると盤面は空になります)</div>
-          <div class="seg" id="gridSeg"><button data-v="sq">正方形</button><button data-v="hex">六角形(辺が上)</button></div>
-          <div class="sub">人数(下辺を人数で等分)</div>
+          <div class="sub" style="margin-top:0">グリッド</div>
+          <div class="seg" id="gridSeg"><button data-v="sq">正方形</button><button data-v="hex">六角形</button></div>
+          <div class="sub">人数</div>
           <div class="seg" id="nSeg"><button data-v="2">2人</button><button data-v="3">3人</button><button data-v="4">4人</button></div>
-          <div class="sub">ゴールの持ち主のずらし</div>
+          <div class="sub">ゴールのずらし</div>
           <div class="seg" id="shiftSeg"></div>
-          <div class="sub">ランダム配置(今の盤面を置き換えます)</div>
+          <div class="sub">ランダム配置</div>
           <div class="row nowrap"><div class="seg grow" id="rndSeg"><button data-v="6">6個</button><button data-v="12">12個</button><button data-v="18">18個</button></div><button class="btn y" id="rndB">ランダム配置</button></div>
           <label class="chk" style="margin-top:8px"><input type="checkbox" id="rndG" checked>ギミックブロックも混ぜる</label>
-          <div class="sub">爆発の乱数シード(同じシードなら同じ飛び方)</div>
+          <div class="sub">爆発の乱数シード</div>
           <div class="row"><div class="dirline" id="seedTxt"></div><button class="btn" id="seedB">シードを変える</button></div>
           <div class="row" style="margin-top:12px"><button class="btn grow" id="resetSt">ギミック状態を戻す</button><button class="btn grow" id="resetTally">得点を0に</button></div>
           <div class="row" style="margin-top:8px"><button class="btn grow" id="repair">耐久を全回復</button><button class="btn grow" id="sample">サンプル盤面</button></div>
           <div class="row" style="margin-top:8px"><button class="btn grow" id="redo">やり直し</button><button class="btn p grow" id="clearAll">盤面を空にする</button></div>
-          <div class="sub">耐久(1マスごとに100)</div>
-          <div class="hpbar"></div>
-          <div class="row" style="justify-content:space-between;font-size:13px;font-weight:800;color:var(--mute)"><span>100</span><span>50</span><span>0で壊れる</span></div>
         </div>
         <div data-s="phys" hidden>
-          <p class="note" style="margin:0 0 10px">初期値から変えた値はピンクで表示されます。物理定数は盤面コードにも含まれます。</p>
           <div id="params" class="params"></div>
           <div class="row" style="margin-top:10px"><button class="btn grow" id="paramReset">物理定数を初期値に戻す</button></div>
         </div>
         <div data-s="save" hidden>
-          <div class="sub" style="margin-top:0">盤面コード(盤面・シード・物理定数・照準)</div>
+          <div class="sub" style="margin-top:0">盤面コード</div>
           <textarea id="code" spellcheck="false" aria-label="盤面コード"></textarea>
           <div class="row" style="margin-top:8px"><button class="btn b grow" id="exportB">書き出し</button><button class="btn grow" id="importB">読み込み</button></div>
-          <p class="note" id="codeMsg">書き出したコードを友人に送れば、同じ条件を再現できます。</p>
-          <div class="sub">このブラウザに保存(最大20件)</div>
+          <p class="note" id="codeMsg"></p>
+          <div class="sub">このブラウザに保存</div>
           <div class="row"><input type="text" id="saveName" class="grow" placeholder="盤面の名前" maxlength="30"><button class="btn y" id="saveB">保存</button></div>
           <div class="saves" id="saves"></div>
-          <p class="kbd"><b>操作</b>:クリックで配置/R・E・ホイールで回転/「消す」でブロックごと取り除く/Ctrl+Z で取り消し/Space で発射/段を指定モードでは←→で段、↑↓で向き/V で視点切り替え/Esc でメニューを閉じる。タッチは盤面をタップで仮置き、そのままドラッグで位置をずらし、「ここに置く」で確定。<br><b>ルール</b>:重なりと、どれかのゴールを完全に塞ぐ配置はできません。止まった玉は爆発し、上方向のランダムな向きに飛び出します。爆風に入ったマスは距離に応じてダメージを受けます。玉が落ちている途中でも次を撃てます。六角形グリッドでは回転は60°ずつです。</p>
+          <p class="kbd" id="hashTxt"></p>
+          <p class="kbd">Space 発射/R・E 回転/Ctrl+Z 取り消し/V 視点/Esc 閉じる</p>
         </div>
       </div>
     </div>
+    <div class="toast" id="status" hidden></div>
     <div class="bottom" id="bottom">
-      <div class="status"><span id="status">ブロックを選んで盤面に置こう</span></div>
       <div class="actions">
         <div class="agroup">
           <button class="btn ab" id="rotL" aria-label="左に回す" title="左に回す (E)">⟲</button>
-          <span class="rotlbl" id="dirTxt">0°</span>
           <button class="btn ab" id="rotR" aria-label="右に回す" title="右に回す (R)">⟳</button>
           <button class="btn ab" id="undo" aria-label="取り消し" title="取り消し (Ctrl+Z)">↶</button>
           <button class="btn m" id="placeBtn">ここに置く</button>
