@@ -1,0 +1,16 @@
+{
+  "name": "blocklab",
+  "version": "0.4.0",
+  "private": true,
+  "description": "玉取りパチンコ ブロックラボ(検証用サイト)",
+  "type": "module",
+  "scripts": {
+    "dev": "http-server -p 4173 -c-1 .",
+    "test": "playwright test --trace off",
+    "test:chromium": "playwright test --project=chromium --trace off"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.48.0",
+    "http-server": "^14.1.1"
+  }
+}
