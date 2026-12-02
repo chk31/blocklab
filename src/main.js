@@ -106,7 +106,7 @@ function hit(w,b,p,s,cx,cy){
   if(p.kind==='bumper'||p.kind==='bell'){if(!b.got.includes(p.id)){b.got.push(p.id);const v=p.kind==='bell'?2:1;w.tally[p.owner]+=v;const c=gimCenter(p,w.grid);w.ev.push({t:'score',p:p.owner,v,x:c[0],y:c[1]-24})}}
   if(p.kind==='toggle'&&s.arm)p.st.tb=b.id;
   if(p.kind==='turnstile'&&s.ts&&p.st.an===0){const c=gimCenter(p,w.grid),tq=(cx-c[0])*b.vy-(cy-c[1])*b.vx;if(tq*p.st.d>0)p.st.an=15}
-  w.ev.push({t:'hit',pid:p.id});
+  w.ev.push({t:'hit',pid:p.id,x:cx,v:Math.sqrt(b.vx*b.vx+b.vy*b.vy)});
 }
 function resolve(w,b,s){
   if(b.x+BR<s.x0||b.x-BR>s.x1||b.y+BR<s.y0||b.y-BR>s.y1)return;
@@ -360,12 +360,13 @@ function runFx(dt){for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t+=dt;const k
 function consumeEvents(show){
   if(show)for(const e of world.ev){
     if(e.t==='score')floaty(e.x,e.y,'+'+e.v,PC[e.p]);
-    else if(e.t==='goal'){floaty(e.x,e.y-20,'+1',PC[e.p]);debris(e.x,e.y,PC[e.p],6)}
-    else if(e.t==='boom')boom(e.x,e.y);
+    else if(e.t==='goal'){floaty(e.x,e.y-20,'+1',PC[e.p]);debris(e.x,e.y,PC[e.p],6);SFX.play('goal',{p:e.p,x:e.x})}
+    else if(e.t==='boom'){boom(e.x,e.y);SFX.play('boom',{x:e.x})}
     else if(e.t==='dmg')floaty(e.x,e.y,'-'+e.v,'#ffffff',true);
-    else if(e.t==='break')debris(e.x,e.y,e.p>=0?PC[e.p]:'#ffcf3a',e.big?16:8);
-    else if(e.t==='vanish')floaty(e.x,e.y,e.why==='time'?'時間切れ':'消滅','#ffffff');
-    else if(e.t==='hit'){const p=pById(world,e.pid);if(p&&p.kind==='bumper')p._f=1}
+    else if(e.t==='break'){debris(e.x,e.y,e.p>=0?PC[e.p]:'#ffcf3a',e.big?16:8);SFX.play('break',{x:e.x,big:e.big})}
+    else if(e.t==='vanish'){floaty(e.x,e.y,e.why==='time'?'時間切れ':'消滅','#ffffff');SFX.play('vanish',{x:e.x})}
+    else if(e.t==='cap')SFX.play('cap',{x:e.x});
+    else if(e.t==='hit'){const p=pById(world,e.pid);if(p&&p.kind==='bumper')p._f=1;SFX.play(p&&(p.kind==='bumper'||p.kind==='bell')?p.kind:'hit',{x:e.x,v:e.v})}
   }
   world.ev.length=0;
 }
@@ -393,7 +394,7 @@ const resText=r=>!r?'':r[0]==='g'?PN[+r.slice(1)]+'のゴール':r==='cap'?'ギ�
 
 /* shooting: balls can be fired while others are still falling */
 function ensureLive(){if(!live){live={shots:new Map(),before:ui.restore?snap():null,q:[],t:0};guideG.clear();guideKey='';world.done.length=0}}
-function fireNow(st,dr){const b=fire(world,st,dr);live.shots.set(b.id,{path:[[b.x,b.y]],step:st,dir:dr});return b}
+function fireNow(st,dr){const b=fire(world,st,dr);SFX.play('shoot',{x:b.x});live.shots.set(b.id,{path:[[b.x,b.y]],step:st,dir:dr});return b}
 const liveBusy=()=>inPlay(world)||(live&&live.q.length>0);
 function liveTick(){live.t++;while(live.q.length&&live.q[0].t<=live.t){const z=live.q.shift();fireNow(z.s,z.d)}tick(world);trackShots()}
 function runInstant(){let n=0;while(liveBusy()&&n<40000){liveTick();n++;world.ev=world.ev.filter(e=>e.t==='boom'||e.t==='break'||e.t==='goal')}consumeEvents(true);settleDone();endAll()}
@@ -466,7 +467,7 @@ function icon(t){
 function dirText(){const t=ui.tool;if(t==='erase')return'消すブロックをクリック';if(isTet(t))return`${ui.rot*GRIDS[world.grid].rotDeg}°`;if(!GIM[t])return'—';const d=GIM[t].dirs,s=ui.rot%2===0;if(d==='none')return'向きはありません';if(d==='spin')return s?'時計回り':'反時計回り';return t==='toggle'?(s?'最初は右':'最初は左'):(s?'右へ出す':'左へ出す')}
 function rotate(d){const n=GRIDS[world.grid].rotN;if(isTet(ui.tool))ui.rot=(ui.rot+d+n)%n;else if(GIM[ui.tool]&&GIM[ui.tool].dirs!=='none')ui.rot=ui.rot%2===0?1:0;else return;previewKey='';refreshUI()}
 // 置けない理由などのエラーだけを短く表示する(通常の案内は出さない)
-let toastT=0;function setStatus(m,bad,soft){if(!bad||soft)return;const el=$('status');el.textContent=m;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true},1800)}
+let toastT=0;function setStatus(m,bad,soft){if(!bad||soft)return;SFX.play('bad');const el=$('status');el.textContent=m;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true},1800)}
 // 得点はゴールに描くので、得点・人数・ずらしが変わったときだけ盤面の絵を描き直す
 let scoreKey='';function syncScores(){const k=world.tally.join()+'|'+world.N+'|'+world.shift;if(k!==scoreKey)drawFace()}
 function buildParams(){$('params').innerHTML=PARAMS.map(([k,lab,unit,mn,mx,st])=>`<label class="rng"><span>${lab}</span><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}"><output data-o="${k}"></output></label>`).join('')}
@@ -541,7 +542,7 @@ const cellAt=q=>{const[hc,hr]=gridOf(world).at(q.x,q.y);return{hc,hr}};
 function pieceAt(q){if(q.y<GY0||q.y>GYB)return null;const[c,r]=gridOf(world).at(q.x,q.y);return occupancy(world.pieces).get(kk(c,r))||null}
 function candidate(hc,hr){return makePiece({nextId:-1,grid:world.grid},ui.tool,ui.rot,hc,hr,ui.owner)}
 function checkAt(hc,hr){const key=[ui.ver,ui.tool,ui.rot,hc,hr].join(',');if(vcache.key!==key){vcache.key=key;vcache.msg=validate(world,candidate(hc,hr))}return vcache.msg}
-function tryPlace(hc,hr){if(live){setStatus('玉が落ち終わるまで置けません',true);return}const msg=checkAt(hc,hr);if(msg){setStatus('置けません:'+msg,true);return}pushUndo();world.pieces.push(makePiece(world,ui.tool,ui.rot,hc,hr,ui.owner));ui.touchPrev=null;changed();setStatus(`${nameOf(ui.tool)}を置きました`)}
+function tryPlace(hc,hr){if(live){setStatus('玉が落ち終わるまで置けません',true);return}const msg=checkAt(hc,hr);if(msg){setStatus('置けません:'+msg,true);return}pushUndo();world.pieces.push(makePiece(world,ui.tool,ui.rot,hc,hr,ui.owner));ui.touchPrev=null;changed();SFX.play('place',{x:ui.hover?ui.hover.x:270})}
 const placing=()=>!!(isTet(ui.tool)||GIM[ui.tool]);
 function setTouchPrev(x,y){const[hc,hr]=gridOf(world).at(x,y);ui.touchPrev={hc,hr,x,y};}
 renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||!placing()||live)return;const q=toBoard(e);if(!q)return;
@@ -553,7 +554,7 @@ renderer.domElement.addEventListener('pointermove',e=>{const q=toBoard(e);if(e.p
   if(!old||old.hc!==ui.touchPrev.hc||old.hr!==ui.touchPrev.hr){const m=checkAt(ui.touchPrev.hc,ui.touchPrev.hr);setStatus(m?'置けません:'+m:'「ここに置く」で確定',!!m);refreshUI()}});
 renderer.domElement.addEventListener('pointerleave',()=>{ui.hover=null});
 renderer.domElement.addEventListener('pointerup',e=>{const q=toBoard(e);if(!q)return;
-  if(ui.tool==='erase'){if(live)return;const p=pieceAt(q);if(p){pushUndo();world.pieces=world.pieces.filter(z=>z!==p);changed();setStatus(`${nameOf(p.kind)}を取り除きました`)}return}
+  if(ui.tool==='erase'){if(live)return;const p=pieceAt(q);if(p){pushUndo();world.pieces=world.pieces.filter(z=>z!==p);changed();SFX.play('erase',{x:q.x})}return}
   if(!placing())return;
   if(q.y<GY0-20||q.y>GYB+20)return;const g=cellAt(q);
   if(e.pointerType==='mouse')return tryPlace(g.hc,g.hr);
@@ -595,6 +596,7 @@ function fit(){const r=view.getBoundingClientRect(),w=r.width,h=r.height;if(!w||
     bb=[x0,x1,y0,y1];if(k<6)d*=Math.max((x1-x0)/aw,(y1-y0)/ah)}
   perspCam.setViewOffset(w,h,(bb[0]+bb[1])/2-tx,(bb[2]+bb[3])/2-ty,w,h);perspCam.updateProjectionMatrix()}
 function setView(v){ui.view=v;try{localStorage.setItem('tamatori-blocklab-view',v)}catch(e){}on2('#viewSeg button',x=>x===v);fit()}
+$('sndOn').checked=SFX.on;$('sndOn').onchange=e=>{SFX.setOn(e.target.checked);if(e.target.checked)SFX.play('place')};
 $('viewSeg').onclick=e=>{const v=e.target.dataset.v;if(v)setView(v)};
 // ダブルタップ・ピンチでの拡大を防ぐ(iOS Safari は user-scalable=no を無視するため)
 for(const ev of['dblclick','gesturestart'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
