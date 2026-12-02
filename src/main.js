@@ -357,6 +357,19 @@ function runFx(dt){for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t+=dt;const k
   if(f.k==='boom'){const s=1+k*9;f.o.scale.set(s,s,1);f.o.material.opacity=1-k;f.o.material.rotation=k*2}
   else if(f.k==='ring'){const s=f.s*(.3+.7*k);f.o.scale.set(s,s,1);f.o.material.opacity=1-k}
   else{f.vy-=60*dt;f.o.position.x+=f.vx*dt;f.o.position.y+=f.vy*dt;f.o.position.z+=f.vz*dt;f.o.rotation.x+=dt*8;f.o.rotation.y+=dt*6;f.o.scale.setScalar(1-k)}}}
+// ギミックの動きの音:シミュレーションには触れず、描画側で状態の変化を見て鳴らす
+const gimPrev=new Map();
+function gimSounds(silent){
+  for(const p of world.pieces){if(isTet(p.kind))continue;const s=p.st,v=gimPrev.get(p.id),x=gimCenter(p,world.grid)[0];
+    if(v&&!silent){
+      if(p.kind==='toggle'&&s.t!==v.t)SFX.play('toggle',{x});
+      else if(p.kind==='turnstile'&&s.an>0&&v.an===0)SFX.play('turn',{x});
+      else if(p.kind==='windmill'&&Math.floor(s.a/30)!==Math.floor(v.a/30))SFX.play('whir',{x});
+      else if(p.kind==='shishi'){if(s.tip>0&&v.tip===0)SFX.play('kakon',{x});else if(s.out<v.out)SFX.play('release',{x});else if(s.n>v.n&&!s.tip&&!s.out)SFX.play('drip',{x,n:s.n})}
+    }
+    gimPrev.set(p.id,{t:s.t,an:s.an,a:s.a,tip:s.tip,out:s.out,n:s.n,held:s.held});
+  }
+}
 function consumeEvents(show){
   if(show)for(const e of world.ev){
     if(e.t==='score')floaty(e.x,e.y,'+'+e.v,PC[e.p]);
@@ -365,7 +378,7 @@ function consumeEvents(show){
     else if(e.t==='dmg')floaty(e.x,e.y,'-'+e.v,'#ffffff',true);
     else if(e.t==='break'){debris(e.x,e.y,e.p>=0?PC[e.p]:'#ffcf3a',e.big?16:8);SFX.play('break',{x:e.x,big:e.big})}
     else if(e.t==='vanish'){floaty(e.x,e.y,e.why==='time'?'時間切れ':'消滅','#ffffff');SFX.play('vanish',{x:e.x})}
-    else if(e.t==='cap')SFX.play('cap',{x:e.x});
+    else if(e.t==='cap'){const p=world.pieces.find(q=>q.kind==='catcher'&&(c=>c[0]===e.x&&c[1]===e.y)(gimCenter(q,world.grid)));if(p){const pv=gimPrev.get(p.id);SFX.play('catch',{x:e.x});if(pv&&pv.held)SFX.play('spring',{x:e.x})}}
     else if(e.t==='hit'){const p=pById(world,e.pid);if(p&&p.kind==='bumper')p._f=1;SFX.play(p&&(p.kind==='bumper'||p.kind==='bell')?p.kind:'hit',{x:e.x,v:e.v})}
   }
   world.ev.length=0;
@@ -393,7 +406,7 @@ function showGuide(){
 const resText=r=>!r?'':r[0]==='g'?PN[+r.slice(1)]+'のゴール':r==='cap'?'ギミックに捕まる':r==='stuck'?'爆発しきって消滅':'時間切れ';
 
 /* shooting: balls can be fired while others are still falling */
-function ensureLive(){if(!live){live={shots:new Map(),before:ui.restore?snap():null,q:[],t:0};guideG.clear();guideKey='';world.done.length=0}}
+function ensureLive(){if(!live){gimSounds(true);live={shots:new Map(),before:ui.restore?snap():null,q:[],t:0};guideG.clear();guideKey='';world.done.length=0}}
 function fireNow(st,dr){const b=fire(world,st,dr);SFX.play('shoot',{x:b.x});live.shots.set(b.id,{path:[[b.x,b.y]],step:st,dir:dr});return b}
 const liveBusy=()=>inPlay(world)||(live&&live.q.length>0);
 function liveTick(){live.t++;while(live.q.length&&live.q[0].t<=live.t){const z=live.q.shift();fireNow(z.s,z.d)}tick(world);trackShots()}
@@ -610,7 +623,7 @@ new ResizeObserver(fit).observe(view);new ResizeObserver(fit).observe($('bottom'
 let last=performance.now(),chipT=0;
 function frame(t){
   const dt=Math.min(.05,(t-last)/1000);last=t;
-  if(live){const n=ui.speed||1;for(let k=0;k<n&&liveBusy();k++){liveTick();consumeEvents(true);if(world.done.length)settleDone()}if(!liveBusy())endAll();else if(t>chipT){chipT=t+150;syncScores()}}
+  if(live){const n=ui.speed||1;for(let k=0;k<n&&liveBusy();k++){liveTick();consumeEvents(true);gimSounds();if(world.done.length)settleDone()}if(!liveBusy())endAll();else if(t>chipT){chipT=t+150;syncScores()}}
   if(ui.mode==='timing'){ui.swAcc+=dt*60;let moved=false;while(ui.swAcc>=ui.sweepT){ui.swAcc-=ui.sweepT;ui.swStep+=ui.swDir;if(ui.swStep>32){ui.swStep=31;ui.swDir=-1}else if(ui.swStep<0){ui.swStep=1;ui.swDir=1}moved=true}if(moved&&sheetOpen==='bulk')drawBulk()}
   syncPieces();syncBalls();
   for(const p of world.pieces)if(p._f>0)p._f=Math.max(0,p._f-dt*5);

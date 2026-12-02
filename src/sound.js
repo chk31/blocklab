@@ -9,7 +9,7 @@
   let ctx = null, master = null, noiseBuf = null;
   const last = {}, voices = {};
   // 種類ごとの最短間隔(秒)と同時発音数
-  const LIMIT = { goal: [0.05, 4], bell: [0.04, 3], bumper: [0.04, 3], boom: [0.06, 3], break: [0.05, 3], hit: [0.025, 4], shoot: [0.03, 3], place: [0.05, 2], erase: [0.05, 2], bad: [0.25, 1], vanish: [0.1, 2], cap: [0.05, 2] };
+  const LIMIT = { goal: [0.05, 4], bell: [0.04, 3], bumper: [0.04, 3], boom: [0.06, 3], break: [0.05, 3], hit: [0.025, 4], shoot: [0.03, 3], place: [0.05, 2], erase: [0.05, 2], bad: [0.25, 1], vanish: [0.1, 2], cap: [0.05, 2], toggle: [0.05, 3], turn: [0.08, 2], drip: [0.05, 2], kakon: [0.2, 2], release: [0.04, 3], catch: [0.05, 2], spring: [0.05, 2], whir: [0.06, 2] };
 
   function init() {
     if (ctx) return ctx;
@@ -105,6 +105,37 @@
     },
     vanish(t, o) { tone(o, t, { f0: 600, f1: 120, dur: 0.25, vol: 0.12, type: 'triangle' }); },
     cap(t, o) { tone(o, t, { f0: 880, f1: 1320, dur: 0.08, vol: 0.12, type: 'triangle' }); },
+    // ---- ギミックの動き ----
+    toggle(t, o) { // カタン:腕が倒れる木の音
+      tone(o, t, { type: 'triangle', f0: 660, f1: 440, dur: 0.06, vol: 0.22 });
+      tone(o, t + 0.05, { type: 'triangle', f0: 380, f1: 300, dur: 0.07, vol: 0.18 });
+      noise(o, t, { dur: 0.03, vol: 0.1, f: 2200, q: 3 });
+    },
+    turn(t, o) { // ギィッ:回転扉がきしむ
+      tone(o, t, { type: 'sawtooth', f0: 210, f1: 150, dur: 0.22, vol: 0.06, attack: 0.02 });
+      tone(o, t, { type: 'sawtooth', f0: 318, f1: 230, dur: 0.18, vol: 0.03, attack: 0.02 });
+      noise(o, t, { dur: 0.12, vol: 0.05, f: 900, q: 6 });
+    },
+    drip(t, o, { n = 1 }) { // コポッ:ししおどしに溜まるたび高くなる
+      const f = 500 * (1 + 0.25 * (n - 1));
+      tone(o, t, { f0: f, f1: f * 2.2, dur: 0.1, vol: 0.2 });
+    },
+    kakon(t, o) { // カコーン:竹が石を打つ
+      noise(o, t, { dur: 0.02, vol: 0.25, f: 3000, q: 2 });
+      tone(o, t, { f0: 1050, f1: 980, dur: 0.5, vol: 0.32 });
+      tone(o, t, { f0: 1050 * 2.3, dur: 0.15, vol: 0.08 });
+      tone(o, t, { type: 'triangle', f0: 420, dur: 0.35, vol: 0.12 });
+    },
+    release(t, o) { tone(o, t, { type: 'triangle', f0: 760, f1: 380, dur: 0.07, vol: 0.14 }); }, // ポロッ
+    catch(t, o) { // パシッ
+      noise(o, t, { dur: 0.05, vol: 0.22, f: 1800, q: 1.5 });
+      tone(o, t, { f0: 300, f1: 200, dur: 0.06, vol: 0.18 });
+    },
+    spring(t, o) { // ビヨン:押し出し
+      tone(o, t, { f0: 260, f1: 780, dur: 0.12, vol: 0.18 });
+      tone(o, t + 0.06, { f0: 520, f1: 900, dur: 0.1, vol: 0.08, type: 'triangle' });
+    },
+    whir(t, o) { noise(o, t, { dur: 0.12, vol: 0.05, f: 700, f1: 1400, q: 2 }); }, // ヒュッ:風車の羽(小さく)
   };
 
   function play(name, opt) {
