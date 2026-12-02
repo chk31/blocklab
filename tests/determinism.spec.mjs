@@ -21,6 +21,16 @@ test('各ショットの結果とハッシュが基準値と一致する', async
   expect(got).toEqual(golden.shots);
 });
 
+test('旧初期値の物理定数で、v0.4 の基準値と一致する(シミュレーション本体が変わっていない)', async ({ page }) => {
+  const lg = golden.legacy;
+  const got = await page.evaluate(({ rs, shots }) => {
+    const L = window.__lab; Object.assign(L.RS, rs);
+    const w0 = L.sampleBoard(4, 'sq'), board = L.hashOf(w0);
+    return { board, shots: shots.map(({ step, dir }) => { const w = L.cloneWorld(w0); const res = L.runShot(w, step, dir); return { step, dir, res, hash: L.hashOf(w) }; }) };
+  }, lg);
+  expect(got).toEqual({ board: lg.board, shots: lg.shots });
+});
+
 test('同じショットを繰り返しても結果が変わらない(正方形・六角形)', async ({ page }) => {
   const ok = await page.evaluate(() => {
     const L = window.__lab;

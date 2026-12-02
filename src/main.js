@@ -3,7 +3,7 @@
 /* ---------------- rules ---------------- */
 const W=540,H=840,BR=9,RAILY=40,GOALY=780,DIVY=770,GY0=120,GYB=690;
 const DT=1/240,SUB=4,PI=3.141592653589793,SQ3=1.7320508075688772;
-const RS0={g:1500,eBlock:0.35,eWall:0.3,eBall:0.6,fr:0.02,airPct:0.05,vmax:900,inherit:150,drop:60,bump:600,bellE:0.3,boomV:450,boomR:60,dmgMax:100,dmgMin:60,stuckT:90,hitDmg:1};
+const RS0={g:1500,eBlock:0.35,eWall:0.3,eBall:0.6,fr:0.02,airPct:0.05,vmax:900,inherit:150,drop:60,bump:600,bellE:0.3,boomV:450,boomR:60,dmgMax:60,dmgMin:30,stuckT:120,hitDmg:1};
 const RS=Object.assign({stuckD:6,boomMax:5,push:300,life:1800},RS0);
 const PARAMS=[['g','重力','',300,3000,50],['eBlock','玉とブロックの反発','',0,1,.05],['eWall','玉と外壁の反発','',0,1,.05],['eBall','玉同士の反発','',0,1,.05],['bellE','鈴の反発','',0,1,.05],['fr','衝突時の摩擦','',0,.3,.01],['airPct','空気抵抗','%',0,1,.01],['vmax','玉の最高速度','',300,1500,50],['inherit','発射台の横流れ','',0,400,10],['drop','発射の初速(下向き)','',0,400,10],['bump','バンパーで弾く速さ','',200,1000,20],['boomV','爆発で飛ぶ速さ','',100,900,10],['boomR','爆風の半径','px',20,150,5],['dmgMax','爆風ダメージ(中心)','',0,200,5],['dmgMin','爆風ダメージ(端)','',0,200,5],['stuckT','停止とみなす時間','tick',30,240,10],['hitDmg','接触ダメージ','',0,20,1]];
 const air=()=>1-RS.airPct/100;
@@ -317,8 +317,9 @@ function drawFace(){
   c.strokeStyle='rgba(255,95,158,.25)';c.lineWidth=6;for(let i=-100;i<W+100;i+=22){c.beginPath();c.moveTo(i,GYB);c.lineTo(i+74,764);c.stroke()}
   const sw=W/world.N;
   for(let s=0;s<world.N;s++){const o=(s+world.shift)%world.N;c.fillStyle=PC[o];c.fillRect(s*sw,764,sw,H-764);c.fillStyle='rgba(255,255,255,.25)';c.fillRect(s*sw,764,sw,10);
-    c.fillStyle='#fff';c.font='800 30px "M PLUS Rounded 1c",sans-serif';c.textAlign='center';c.textBaseline='middle';c.lineWidth=7;c.strokeStyle='#1d2550';c.strokeText(PN[o],(s+.5)*sw,808);c.fillText(PN[o],(s+.5)*sw,808)}
-  faceTex.needsUpdate=true;
+    c.fillStyle='#fff';c.font='800 30px "M PLUS Rounded 1c",sans-serif';c.textAlign='center';c.textBaseline='middle';c.lineWidth=7;c.strokeStyle='#1d2550';const cx=(s+.5)*sw;c.font='800 20px "M PLUS Rounded 1c",sans-serif';c.lineWidth=6;c.strokeText(PN[o],cx,786);c.fillText(PN[o],cx,786);
+    c.font='800 38px "M PLUS Rounded 1c",sans-serif';c.lineWidth=8;const sc=String(world.tally[o]);c.strokeText(sc,cx,818);c.fillText(sc,cx,818)}
+  scoreKey=world.tally.join()+'|'+world.N+'|'+world.shift;faceTex.needsUpdate=true;
 }
 {const s=new THREE.Shape();const rr=(sh,x0,y0,w,h,r)=>{sh.moveTo(x0+r,y0);sh.lineTo(x0+w-r,y0);sh.quadraticCurveTo(x0+w,y0,x0+w,y0+r);sh.lineTo(x0+w,y0+h-r);sh.quadraticCurveTo(x0+w,y0+h,x0+w-r,y0+h);sh.lineTo(x0+r,y0+h);sh.quadraticCurveTo(x0,y0+h,x0,y0+h-r);sh.lineTo(x0,y0+r);sh.quadraticCurveTo(x0,y0,x0+r,y0)};
  rr(s,-30.5,-45.5,61,91,4);const hole=new THREE.Path();rr(hole,-27,-42,54,84,.6);s.holes.push(hole);
@@ -466,7 +467,8 @@ function dirText(){const t=ui.tool;if(t==='erase')return'消すブロックを�
 function rotate(d){const n=GRIDS[world.grid].rotN;if(isTet(ui.tool))ui.rot=(ui.rot+d+n)%n;else if(GIM[ui.tool]&&GIM[ui.tool].dirs!=='none')ui.rot=ui.rot%2===0?1:0;else return;previewKey='';refreshUI()}
 // 置けない理由などのエラーだけを短く表示する(通常の案内は出さない)
 let toastT=0;function setStatus(m,bad,soft){if(!bad||soft)return;const el=$('status');el.textContent=m;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true},1800)}
-function chipsHTML(){return[...Array(world.N).keys()].map(i=>`<span class="chip" style="--c:${PC[i]}"><b></b>${world.tally[i]}</span>`).join('')}
+// 得点はゴールに描くので、得点・人数・ずらしが変わったときだけ盤面の絵を描き直す
+let scoreKey='';function syncScores(){const k=world.tally.join()+'|'+world.N+'|'+world.shift;if(k!==scoreKey)drawFace()}
 function buildParams(){$('params').innerHTML=PARAMS.map(([k,lab,unit,mn,mx,st])=>`<label class="rng"><span>${lab}</span><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}"><output data-o="${k}"></output></label>`).join('')}
 function syncParams(){PARAMS.forEach(([k,,unit,,,st])=>{const i=document.querySelector(`#params input[data-k="${k}"]`),o=document.querySelector(`#params output[data-o="${k}"]`);if(!i)return;i.value=RS[k];const dp=String(st).includes('.')?String(st).split('.')[1].length:0;o.textContent=(+RS[k]).toFixed(dp)+(unit||'');o.style.color=RS[k]!==RS0[k]?'var(--pink)':''})}
 const on2=(sel,f)=>document.querySelectorAll(sel).forEach(b=>b.classList.toggle('on',f(b.dataset.v)));
@@ -482,7 +484,7 @@ function refreshUI(){
   $('shiftSeg').innerHTML=[...Array(world.N).keys()].map(i=>`<button data-v="${i}" class="${i===world.shift?'on':''}">${i}</button>`).join('');
   $('legend').innerHTML=[...Array(world.N).keys()].map(i=>`<span style="--c:${PC[i]}">${PN[i]}</span>`).join('')+'<span style="--c:#c3c9e0">捕獲</span><span style="--c:#3a3f5c">消滅</span>';
   $('seedTxt').textContent='シード '+world.seed;syncParams();
-  $('chips').innerHTML=chipsHTML();$('hashTxt').textContent='盤面ハッシュ #'+hashOf(world);
+  syncScores();$('hashTxt').textContent='盤面ハッシュ #'+hashOf(world);
   $('restore').checked=ui.restore;$('undo').disabled=!undoS.length;$('redo').disabled=!redoS.length;
   $('fabShoot').disabled=ui.bulkRunning;$('fabShoot').textContent=ui.rdOn?`撃つ!×${ui.rdN}`:'撃つ!';$('rdOn').checked=!!ui.rdOn;
   $('placeBtn').disabled=!(ui.touchPrev&&placing())||!!live;const rt=placing()&&(isTet(ui.tool)||GIM[ui.tool].dirs!=='none');$('rotL').disabled=$('rotR').disabled=!rt;$('rdNO').textContent=ui.rdN+'球';$('rdN').value=ui.rdN;on2('#rdGapSeg button',v=>+v===ui.rdGap);document.querySelectorAll('#wtabs button').forEach(b=>b.classList.toggle('on',b.dataset.s===sheetOpen));
@@ -584,7 +586,7 @@ const FIT_PTS=[];for(const x of[-31,31])for(const y of[-46,46])for(const z of[0,
 function fit(){const r=view.getBoundingClientRect(),w=r.width,h=r.height;if(!w||!h)return;renderer.setSize(w,h,false);
   const narrow=w<=700,sh=$('win'),open=!sh.hidden,bot=$('bottom').offsetHeight+4;
   document.documentElement.style.setProperty('--bot',bot+'px');
-  const top=$('hud').offsetHeight+8,right=open&&!narrow?sh.offsetWidth+24:0,ax0=10,ax1=w-right-10,ay0=top,ay1=h-bot,aw=Math.max(160,ax1-ax0),ah=Math.max(120,ay1-ay0),tx=(ax0+ax1)/2,ty=(ay0+ay1)/2;
+  const top=8,right=open&&!narrow?sh.offsetWidth+24:0,ax0=10,ax1=w-right-10,ay0=top,ay1=h-bot,aw=Math.max(160,ax1-ax0),ah=Math.max(120,ay1-ay0),tx=(ax0+ax1)/2,ty=(ay0+ay1)/2;
   if(ui.view==='flat'){camera=orthoCam;const s=Math.min(aw/62,ah/92),hw=w/2/s,hh=h/2/s;Object.assign(orthoCam,{left:-hw,right:hw,top:hh,bottom:-hh});orthoCam.position.set(0,0,400);orthoCam.lookAt(0,0,0);orthoCam.setViewOffset(w,h,w/2-tx,h/2-ty,w,h);orthoCam.updateProjectionMatrix();return}
   camera=perspCam;perspCam.aspect=w/h;perspCam.clearViewOffset();
   const el=-22*Math.PI/180;let d=160,bb=null;
@@ -592,8 +594,10 @@ function fit(){const r=view.getBoundingClientRect(),w=r.width,h=r.height;if(!w||
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of FIT_PTS){const v=p.clone().project(perspCam);const px=(v.x+1)/2*w,py=(1-v.y)/2*h;x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py)}
     bb=[x0,x1,y0,y1];if(k<6)d*=Math.max((x1-x0)/aw,(y1-y0)/ah)}
   perspCam.setViewOffset(w,h,(bb[0]+bb[1])/2-tx,(bb[2]+bb[3])/2-ty,w,h);perspCam.updateProjectionMatrix()}
-function setView(v){ui.view=v;try{localStorage.setItem('tamatori-blocklab-view',v)}catch(e){}$('viewBtn').textContent=v==='flat'?'視点:正面':'視点:見上げ';fit()}
-$('viewBtn').onclick=()=>setView(ui.view==='flat'?'persp':'flat');
+function setView(v){ui.view=v;try{localStorage.setItem('tamatori-blocklab-view',v)}catch(e){}on2('#viewSeg button',x=>x===v);fit()}
+$('viewSeg').onclick=e=>{const v=e.target.dataset.v;if(v)setView(v)};
+// ダブルタップ・ピンチでの拡大を防ぐ(iOS Safari は user-scalable=no を無視するため)
+for(const ev of['dblclick','gesturestart'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
 let sheetOpen=null;
 function openSheet(s){sheetOpen=s;$('win').hidden=!sheetOpen;if(s)ui.winTab=s;document.querySelectorAll('.winBody>[data-s]').forEach(el=>el.hidden=el.dataset.s!==sheetOpen);document.querySelectorAll('#wtabs button').forEach(b=>b.classList.toggle('on',b.dataset.s===sheetOpen));$('menuB').classList.toggle('y',!!sheetOpen);fit();if(sheetOpen==='bulk')drawBulk()}
 $('menuB').onclick=()=>openSheet(sheetOpen?null:ui.winTab);$('winClose').onclick=()=>openSheet(null);
@@ -604,7 +608,7 @@ new ResizeObserver(fit).observe(view);new ResizeObserver(fit).observe($('bottom'
 let last=performance.now(),chipT=0;
 function frame(t){
   const dt=Math.min(.05,(t-last)/1000);last=t;
-  if(live){const n=ui.speed||1;for(let k=0;k<n&&liveBusy();k++){liveTick();consumeEvents(true);if(world.done.length)settleDone()}if(!liveBusy())endAll();else if(t>chipT){chipT=t+150;$('chips').innerHTML=chipsHTML()}}
+  if(live){const n=ui.speed||1;for(let k=0;k<n&&liveBusy();k++){liveTick();consumeEvents(true);if(world.done.length)settleDone()}if(!liveBusy())endAll();else if(t>chipT){chipT=t+150;syncScores()}}
   if(ui.mode==='timing'){ui.swAcc+=dt*60;let moved=false;while(ui.swAcc>=ui.sweepT){ui.swAcc-=ui.sweepT;ui.swStep+=ui.swDir;if(ui.swStep>32){ui.swStep=31;ui.swDir=-1}else if(ui.swStep<0){ui.swStep=1;ui.swDir=1}moved=true}if(moved&&sheetOpen==='bulk')drawBulk()}
   syncPieces();syncBalls();
   for(const p of world.pieces)if(p._f>0)p._f=Math.max(0,p._f-dt*5);
