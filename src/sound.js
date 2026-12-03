@@ -25,9 +25,42 @@
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     return ctx;
   }
-  // ブラウザは操作があるまで音を出せないので、最初の操作で起こす
-  function unlock() { if (!on) return; init(); if (ctx && ctx.state === 'suspended') ctx.resume(); }
-  for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, unlock, { capture: true, passive: true });
+  // iPhone の消音スイッチがオンでも鳴らす(iOS 17 以降の Safari)。
+  // これがないと WebAudio は「環境音」扱いになり、消音スイッチで無音になる。
+  const hasSession = !!(navigator.audioSession && 'type' in navigator.audioSession);
+  if (hasSession) { try { navigator.audioSession.type = 'playback'; } catch (e) {} }
+  // 古い iOS 向け:無音の <audio> を流しておくと、同じく消音スイッチの影響を受けなくなる
+  let silentEl = null;
+  function silentAudio() {
+    if (hasSession || !/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) || !('ontouchend' in document)) return;
+    if (!silentEl) {
+      const n = 800, buf = new ArrayBuffer(44 + n), v = new DataView(buf), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+      w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+      for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+      silentEl = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+      silentEl.loop = true; silentEl.setAttribute('playsinline', ''); silentEl.preload = 'auto';
+    }
+    const pr = silentEl.play(); if (pr && pr.catch) pr.catch(() => {});
+  }
+  // ブラウザは操作があるまで音を出せない。Safari は touchend / click の中で
+  // 実際に音を鳴らし始めないと許可しないので、その場で無音を1つ鳴らして起こす。
+  let primed = false;
+  function unlock() {
+    if (!on || !init()) return;
+    if (ctx.state !== 'running') { const pr = ctx.resume(); if (pr && pr.catch) pr.catch(() => {}); }
+    if (!primed) {
+      try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); primed = true; } catch (e) {}
+      silentAudio();
+    }
+  }
+  for (const ev of ['touchend', 'click', 'pointerup', 'keydown']) addEventListener(ev, unlock, { capture: true, passive: true });
+  // アプリを切り替えて戻ったとき(iOS では状態が interrupted になる)に起こし直す
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !ctx || !on) return;
+    if (ctx.state !== 'running') { const pr = ctx.resume(); if (pr && pr.catch) pr.catch(() => {}); }
+    if (silentEl && silentEl.paused) primed = false;
+  });
 
   // 出力先:左右の位置(盤面のx)で少し振る
   function out(pan) {
@@ -154,6 +187,7 @@
   window.SFX = {
     play,
     get on() { return on; },
-    setOn(v) { on = !!v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {} if (on) unlock(); else if (ctx) ctx.suspend(); },
+    get state() { return ctx ? ctx.state : 'none'; }, // 確認用
+    setOn(v) { on = !!v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {} if (on) { primed = false; unlock(); } else { if (ctx) ctx.suspend(); if (silentEl) silentEl.pause(); } },
   };
 })();
