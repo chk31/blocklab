@@ -21,14 +21,15 @@ UIの文言・コメント・ドキュメントは日本語。
 `src/main.js` の中の区切り(`/* ---- ... ---- */` のコメント)はおおよそ次の順:
 1. rules(`RS0`/`RS` 物理定数、`PARAMS` スライダー定義)
 2. grids(`GRIDS.sq` / `GRIDS.hex`。座標変換、頂点、隣接、範囲判定)
-3. pieces(`TET` テトリス型、`HEXT` 六角4連、`GIM` ギミック、`placeCells` `makePiece`)
+3. pieces(`TET` テトリス型、`HEXT` 六角4連、`GIM` ギミック=バンパー・ワープ・×3ゲート・トンネル・大砲、`placeCells` `makePiece`。ワープとトンネルは出口を `st` に持ち、`gimFp` で足跡を作る)
 4. geometry / shapes(当たり判定の形:円 `C()` とカプセル `S()`、`cellShapesOf` はブロックの外周辺だけを作る)
 5. world / sim(`tick` `substep` `resolve` `explode` `runShot`)
 6. placement(`validate` 重なり・範囲・ゴールを塞ぐ配置の判定 `reach`)
 7. hash & codes(`hashOf` FNV-1a、盤面コード `B1.` + Base64URL の `encode`/`decode`)
 8. three.js 描画(トゥーンシェーディング、外側に法線押し出しの輪郭線、見上げ/正面の2つのカメラ)
-9. UI(`refreshUI`、メニューウィンドウ `openSheet`、タッチのドラッグ配置)
-10. main loop(`frame`)
+9. UI(`refreshUI`、メニューウィンドウ `openSheet`、タッチのドラッグ配置、2回クリックで置くワープ/トンネルの `ui.pend`)
+10. 試合(`FLOW` 6段階の定義、`startMatch` `enterPhase` `afterPlace` `matchDrop`、上部の帯 `renderBanner`)
+11. main loop(`frame`)
 
 デバッグ・テスト用に `window.__lab` からシミュレーション関数を触れる。テストが依存しているので消さないこと。
 
@@ -68,7 +69,8 @@ npm test
 ## 画面とUIの約束
 
 - 1画面で完結し、ページはスクロールさせない(メニュー内だけスクロール可)。390px幅のスマホでも盤面・操作列・ブロック一覧が収まること。
-- 盤面はメイン画面。設定や検証は「☰ メニュー」のウィンドウ(タブ:発射・検証・盤面・物理・保存)にまとめる。
+- 盤面はメイン画面。設定や検証は「☰ メニュー」のウィンドウ(タブ:試合・発射・検証・盤面・物理・保存)にまとめる。
+- 起動すると2人の試合が始まる。試合中は手番の色に固定し、ラボ専用の操作(消す・盤面切り替え・一括検証など)は止める。
 - スマホの配置は「タップで仮置き → ドラッグで相対移動 → ここに置く」で確定。
 - 見た目はゲームキューブ時代の明るいパーティーゲーム風。紺の太い輪郭、白いカード、黄・ピンク・青・ミントの差し色、フォントは M PLUS Rounded 1c。
 - three.js は 0.160.0 を CDN の UMD 版で読んでいる(コンソールに非推奨警告が1件出る)。ES modules への移行は BACKLOG 参照。

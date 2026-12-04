@@ -15,11 +15,25 @@
     <div id="view"></div>
     <div class="win" id="win" hidden>
       <div class="winHead">
-        <div class="wtabs" id="wtabs"><button data-s="shoot">発射</button><button data-s="bulk">検証</button><button data-s="board">盤面</button><button data-s="phys">物理</button><button data-s="save">保存</button></div>
+        <div class="wtabs" id="wtabs"><button data-s="match">試合</button><button data-s="shoot">発射</button><button data-s="bulk">検証</button><button data-s="board">盤面</button><button data-s="phys">物理</button><button data-s="save">保存</button></div>
         <button class="btn x" id="winClose" aria-label="閉じる">×</button>
       </div>
       <div class="winBody">
-        <div data-s="shoot">
+        <div data-s="match" hidden>
+          <div class="sub" style="margin-top:0">人数</div>
+          <div class="seg" id="mNSeg"><button data-v="2">2人</button><button data-v="3">3人</button><button data-v="4">4人</button></div>
+          <ol class="flow">
+            <li>ブロックを1人3つずつ</li>
+            <li>ギミックを1人1つずつ</li>
+            <li>ランダムに10球</li>
+            <li>ギミックを1人1つずつ</li>
+            <li>ブロックを1人3つずつ</li>
+            <li>ランダムに15球</li>
+          </ol>
+          <div class="row" style="margin-top:10px"><button class="btn y grow" id="mStart">新しい試合を始める</button></div>
+          <div class="row" style="margin-top:8px"><button class="btn grow" id="mLab">ラボ(自由に置いて試す)</button></div>
+        </div>
+        <div data-s="shoot" hidden>
           <div class="sub" style="margin-top:0">発射のしかた</div>
           <div class="seg" id="modeSeg"><button data-v="timing">タイミング</button><button data-v="pick">段を指定</button></div>
           <div id="timingBox">
@@ -86,6 +100,8 @@
         </div>
       </div>
     </div>
+    <div class="banner" id="banner" hidden></div>
+    <div class="toast info" id="hint" hidden></div>
     <div class="toast" id="status" hidden></div>
     <div class="bottom" id="bottom">
       <div class="actions">

@@ -21,14 +21,50 @@ test('各ショットの結果とハッシュが基準値と一致する', async
   expect(got).toEqual(golden.shots);
 });
 
-test('旧初期値の物理定数で、v0.4 の基準値と一致する(シミュレーション本体が変わっていない)', async ({ page }) => {
-  const lg = golden.legacy;
-  const got = await page.evaluate(({ rs, shots }) => {
-    const L = window.__lab; Object.assign(L.RS, rs);
-    const w0 = L.sampleBoard(4, 'sq'), board = L.hashOf(w0);
-    return { board, shots: shots.map(({ step, dir }) => { const w = L.cloneWorld(w0); const res = L.runShot(w, step, dir); return { step, dir, res, hash: L.hashOf(w) }; }) };
-  }, lg);
-  expect(got).toEqual({ board: lg.board, shots: lg.shots });
+// 玉をレールの真上から真下へ落とし、起きたイベントと得点を集める
+const dropOn = (list, x) => {
+  const L = window.__lab, w = L.newWorld(2, 'sq');
+  for (const a of list) w.pieces.push(L.makePiece(w, ...a));
+  L.addBall(w, x, 40, 0, 0);
+  const ev = new Set(); const xs = []; let n = 0;
+  while (w.balls.length && n < 3000) { L.tick(w); n++; if (w.balls[0]) xs.push(w.balls[0].x); for (const e of w.ev) ev.add(e.t); w.ev.length = 0; }
+  return { w, ev: [...ev].sort(), tally: w.tally.slice(0, 2), maxX: Math.max(...xs) };
+};
+
+test('ギミック:ワープ・×3ゲート・トンネル・大砲', async ({ page }) => {
+  const r = await page.evaluate((src) => {
+    const dropOn = eval(src);
+    const warp = dropOn([['warp', 0, 5, 2, 0, { bc: 15, br: 12 }]], 165);
+    const gate = dropOn([['gate', 0, 5, 5, 0]], 165);
+    const tun = dropOn([['tunnel', 0, 5, 2, 0, { k: 8 }], ['O', 0, 5, 6, 1]], 165);
+    const can = dropOn([['cannon', 2, 4, 8, 0], ['I', 0, 2, 14, 1]], 150);
+    return {
+      warp: [warp.ev.includes('warp'), warp.maxX > 400, warp.tally],
+      gate: [gate.ev.includes('gate'), gate.tally],
+      tun: [tun.ev.includes('tunIn') && tun.ev.includes('tunOut'), tun.w.pieces[1].cells.length],
+      can: [can.ev.includes('canFire') && can.ev.includes('blast'), can.w.pieces[1].cells.length < 4],
+    };
+  }, dropOn.toString());
+  expect(r.warp).toEqual([true, true, [0, 1]]);
+  expect(r.gate).toEqual([true, [3, 0]]);
+  expect(r.tun).toEqual([true, 4]);
+  expect(r.can).toEqual([true, true]);
+});
+
+test('試合:6段階の流れを最後まで進められる', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const L = window.__lab; L.ui.speed = 0; L.startMatch(2);
+    const seen = []; let guard = 0;
+    while (!L.match.done && guard++ < 50) {
+      const f = L.FLOW[L.match.ph]; seen.push(f.k);
+      if (f.k === 'drop') L.shoot(); else L.matchPass();
+    }
+    const t = L.world.tally;
+    return { done: L.match.done, phases: [...new Set(seen)], balls: t[0] + t[1] <= 25 };
+  });
+  expect(r.done).toBe(true);
+  expect(r.phases).toEqual(['place', 'drop']);
+  expect(r.balls).toBe(true);
 });
 
 test('同じショットを繰り返しても結果が変わらない(正方形・六角形)', async ({ page }) => {

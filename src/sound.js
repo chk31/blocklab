@@ -9,7 +9,7 @@
   let ctx = null, master = null, noiseBuf = null;
   const last = {}, voices = {};
   // 種類ごとの最短間隔(秒)と同時発音数
-  const LIMIT = { goal: [0.05, 4], bell: [0.04, 3], bumper: [0.04, 3], boom: [0.06, 3], break: [0.05, 3], hit: [0.025, 4], shoot: [0.03, 3], place: [0.05, 2], erase: [0.05, 2], bad: [0.25, 1], vanish: [0.1, 2], cap: [0.05, 2], toggle: [0.05, 3], turn: [0.08, 2], drip: [0.05, 2], kakon: [0.2, 2], release: [0.04, 3], catch: [0.05, 2], spring: [0.05, 2], whir: [0.06, 2] };
+  const LIMIT = { goal: [0.05, 4], bumper: [0.04, 3], boom: [0.06, 3], break: [0.05, 3], hit: [0.025, 4], shoot: [0.03, 3], place: [0.05, 2], erase: [0.05, 2], bad: [0.25, 1], vanish: [0.1, 2], warp: [0.04, 3], gate: [0.04, 3], tunIn: [0.05, 2], tunOut: [0.05, 2], canIn: [0.05, 2], canFire: [0.06, 2], win: [1, 1] };
 
   function init() {
     if (ctx) return ctx;
@@ -93,16 +93,11 @@
   // 各色のゴールで和音の高さを少し変える(赤・青・黄・緑)
   const GOAL_ROOT = [523.25, 587.33, 659.25, 698.46];
   const SOUNDS = {
-    goal(t, o, { p = 0 }) {
-      const r = GOAL_ROOT[p % 4];
-      [1, 1.25, 1.5, 2].forEach((m, i) => tone(o, t + i * 0.045, { type: 'triangle', f0: r * m, dur: 0.38 - i * 0.04, vol: 0.28 }));
+    goal(t, o, { p = 0, big }) { // 倍率つきの玉はもう一段上まで駆け上がる
+      const r = GOAL_ROOT[p % 4], steps = big ? [1, 1.25, 1.5, 2, 2.5, 3] : [1, 1.25, 1.5, 2];
+      steps.forEach((m, i) => tone(o, t + i * 0.045, { type: 'triangle', f0: r * m, dur: 0.38 - i * 0.03, vol: 0.28 }));
       tone(o, t, { type: 'square', f0: r * 2, dur: 0.06, vol: 0.06 });
       noise(o, t, { dur: 0.08, vol: 0.12, type: 'highpass', f: 5000 });
-    },
-    bell(t, o) { // チーン:倍音のずれた高い音を長めに
-      tone(o, t, { f0: 1975, dur: 0.9, vol: 0.22 });
-      tone(o, t, { f0: 1975 * 2.76, dur: 0.35, vol: 0.07 });
-      tone(o, t, { f0: 1975 * 5.4, dur: 0.12, vol: 0.04 });
     },
     bumper(t, o) { // ボイン:音程が跳ね上がる
       tone(o, t, { type: 'square', f0: 180, f1: 620, dur: 0.12, vol: 0.12 });
@@ -137,38 +132,34 @@
       tone(o, t + 0.1, { type: 'square', f0: 120, dur: 0.1, vol: 0.08 });
     },
     vanish(t, o) { tone(o, t, { f0: 600, f1: 120, dur: 0.25, vol: 0.12, type: 'triangle' }); },
-    cap(t, o) { tone(o, t, { f0: 880, f1: 1320, dur: 0.08, vol: 0.12, type: 'triangle' }); },
-    // ---- ギミックの動き ----
-    toggle(t, o) { // カタン:腕が倒れる木の音
-      tone(o, t, { type: 'triangle', f0: 660, f1: 440, dur: 0.06, vol: 0.22 });
-      tone(o, t + 0.05, { type: 'triangle', f0: 380, f1: 300, dur: 0.07, vol: 0.18 });
-      noise(o, t, { dur: 0.03, vol: 0.1, f: 2200, q: 3 });
+    // ---- ギミック ----
+    warp(t, o) { // シュワン:上がって下がる
+      tone(o, t, { f0: 300, f1: 1600, dur: 0.12, vol: 0.16, type: 'triangle' });
+      tone(o, t + 0.1, { f0: 1600, f1: 500, dur: 0.14, vol: 0.12, type: 'triangle' });
+      noise(o, t, { dur: 0.2, vol: 0.06, f: 3000, f1: 800, q: 3 });
     },
-    turn(t, o) { // ギィッ:回転扉がきしむ
-      tone(o, t, { type: 'sawtooth', f0: 210, f1: 150, dur: 0.22, vol: 0.06, attack: 0.02 });
-      tone(o, t, { type: 'sawtooth', f0: 318, f1: 230, dur: 0.18, vol: 0.03, attack: 0.02 });
-      noise(o, t, { dur: 0.12, vol: 0.05, f: 900, q: 6 });
+    gate(t, o, { v = 3 }) { // キラン:倍率が上がるほど高く
+      const f = 1000 * Math.min(4, 1 + Math.log(v) / Math.log(3) * 0.35);
+      [1, 1.5, 2].forEach((m, i) => tone(o, t + i * 0.04, { f0: f * m, dur: 0.22, vol: 0.14 }));
     },
-    drip(t, o, { n = 1 }) { // コポッ:ししおどしに溜まるたび高くなる
-      const f = 500 * (1 + 0.25 * (n - 1));
-      tone(o, t, { f0: f, f1: f * 2.2, dur: 0.1, vol: 0.2 });
+    tunIn(t, o) { // スポッ
+      tone(o, t, { f0: 900, f1: 180, dur: 0.14, vol: 0.22 });
+      noise(o, t, { dur: 0.1, vol: 0.08, type: 'lowpass', f: 1200, f1: 200 });
     },
-    kakon(t, o) { // カコーン:竹が石を打つ
-      noise(o, t, { dur: 0.02, vol: 0.25, f: 3000, q: 2 });
-      tone(o, t, { f0: 1050, f1: 980, dur: 0.5, vol: 0.32 });
-      tone(o, t, { f0: 1050 * 2.3, dur: 0.15, vol: 0.08 });
-      tone(o, t, { type: 'triangle', f0: 420, dur: 0.35, vol: 0.12 });
+    tunOut(t, o) { tone(o, t, { f0: 200, f1: 700, dur: 0.1, vol: 0.18 }); }, // ポン
+    canIn(t, o) { // ガチャッ:装填
+      noise(o, t, { dur: 0.04, vol: 0.2, f: 2500, q: 3 });
+      tone(o, t + 0.04, { type: 'square', f0: 260, f1: 180, dur: 0.05, vol: 0.08 });
+      tone(o, t, { f0: 120, f1: 260, dur: 0.18, vol: 0.12, type: 'sawtooth', attack: 0.15 });
     },
-    release(t, o) { tone(o, t, { type: 'triangle', f0: 760, f1: 380, dur: 0.07, vol: 0.14 }); }, // ポロッ
-    catch(t, o) { // パシッ
-      noise(o, t, { dur: 0.05, vol: 0.22, f: 1800, q: 1.5 });
-      tone(o, t, { f0: 300, f1: 200, dur: 0.06, vol: 0.18 });
+    canFire(t, o) { // ドンッ
+      noise(o, t, { dur: 0.06, vol: 0.45, type: 'highpass', f: 2000 });
+      noise(o, t, { dur: 0.3, vol: 0.5, type: 'lowpass', f: 2500, f1: 150, q: 0.8 });
+      tone(o, t, { f0: 180, f1: 45, dur: 0.3, vol: 0.6 });
     },
-    spring(t, o) { // ビヨン:押し出し
-      tone(o, t, { f0: 260, f1: 780, dur: 0.12, vol: 0.18 });
-      tone(o, t + 0.06, { f0: 520, f1: 900, dur: 0.1, vol: 0.08, type: 'triangle' });
+    win(t, o) { // 試合終了のファンファーレ
+      [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, i) => tone(o, t + i * 0.11, { type: 'triangle', f0: f, dur: i === 5 ? 0.7 : 0.16, vol: 0.26 }));
     },
-    whir(t, o) { noise(o, t, { dur: 0.12, vol: 0.05, f: 700, f1: 1400, q: 2 }); }, // ヒュッ:風車の羽(小さく)
   };
 
   function play(name, opt) {
