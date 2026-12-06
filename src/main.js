@@ -16,7 +16,7 @@ const goalW=N=>(W*RS.flare-2*SG())/N;           // 色のゴール1つの幅
 const goalX=(N,i)=>-EXW()+SG()+i*goalW(N);      // i 番目のゴールの左端
 const PC=['#ff4d6d','#3b8bff','#ffc21a','#22c47a'],PN=['赤','青','黄','緑'];
 // バージョン表記。公開版は読み込みURLの ?v=コミットID も並べて出す
-const VERSION='0.11.1',BUILD=((document.currentScript&&/[?&]v=(\w+)/.exec(document.currentScript.src))||[])[1]||'dev';
+const VERSION='0.12.0',BUILD=((document.currentScript&&/[?&]v=(\w+)/.exec(document.currentScript.src))||[])[1]||'dev';
 const STAMPS=['👍','😂','😮','😱','🔥','👏','🙏','💥','😭','🎉']; // 待ち時間に貼れる絵文字
 
 /* ---------------- grids ---------------- */
@@ -301,7 +301,7 @@ function decode(str){str=str.trim();if(!str.startsWith('B1.'))throw new Error('B
 
 /* ---------------- app state ---------------- */
 let world=newWorld(4,'sq');
-const ui={simG:true,balls:[10,15],tool:'T',rot:0,canV:90,offTimer:true,owner:0,mode:'timing',sweepT:3,swStep:0,swDir:1,swAcc:0,pos:16,dir:1,guide:'none',speed:.5,restore:false,hover:null,touchPrev:null,ghosts:[],ver:0,bulk:null,bulkRunning:false,rndN:12,tab:'t',rdN:10,rdGap:18,winTab:'match',drag:null,view:(()=>{try{return localStorage.getItem('tamatori-blocklab-view')==='flat'?'flat':'persp'}catch(e){return'persp'}})()};
+const ui={simG:true,cpuN:0,cpuLv:1,balls:[10,15],tool:'T',rot:0,canV:90,offTimer:true,owner:0,mode:'timing',sweepT:3,swStep:0,swDir:1,swAcc:0,pos:16,dir:1,guide:'none',speed:.5,restore:false,hover:null,touchPrev:null,ghosts:[],ver:0,bulk:null,bulkRunning:false,rndN:12,tab:'t',rdN:10,rdGap:18,winTab:'match',drag:null,view:(()=>{try{return localStorage.getItem('tamatori-blocklab-view')==='flat'?'flat':'persp'}catch(e){return'persp'}})()};
 let undoS=[],redoS=[],live=null,vcache={key:'',msg:''};
 /* 試合の流れ:what は置くもの(t=ブロック/g=ギミック)、rounds は1人が置く数(1つ置くごとに次の人へ) */
 const FLOW=[{k:'place',what:'t',rounds:3},{k:'place',what:'g',rounds:1,sim:1},{k:'drop',n:10},{k:'place',what:'g',rounds:1,sim:1},{k:'place',what:'t',rounds:3},{k:'drop',n:15}];
@@ -616,11 +616,12 @@ const TURN_SEC=30;
 const simPh=()=>inMatch()&&!!FLOW[match.ph].sim&&match.simG;
 const planned=i=>!!match.plans&&match.plans[i]!==undefined;
 const nPlanned=()=>{let n=0;for(let i=0;i<world.N;i++)if(planned(i))n++;return n};
-const myTurn=()=>inMatch()&&FLOW[match.ph].k==='place'&&!match.wait&&(!match.net||(simPh()?!planned(match.me):curPlayer()===match.me));
+const isCpu=i=>!!(match&&match.cpu&&match.cpu[i]);
+const myTurn=()=>inMatch()&&FLOW[match.ph].k==='place'&&!match.wait&&(match.net?(simPh()?!planned(match.me):curPlayer()===match.me):!isCpu(curPlayer()));
 // ブロックの山:全種類を種から決まるランダム順に並べ、先頭の2つが選べる。足りなくなったら次の山を足す
 function refillBag(){while(match.q.length<2){const ks=tetKinds().slice(),n=match.bags++;for(let i=ks.length-1;i>0;i--){const j=Math.floor(rng(match.seed,91,n,i)*(i+1));const t=ks[i];ks[i]=ks[j];ks[j]=t}match.q.push(...ks)}}
 const offer=()=>match.q.slice(0,2);
-const pname=i=>(match&&match.names?match.names[i]||PN[i]:PN[i])+(match&&match.prev&&match.prev.includes(i)?'👑':''); // 前回の勝者に👑
+const pname=i=>(match&&match.names?match.names[i]||PN[i]:PN[i])+(isCpu(i)?'(CPU)':'')+(match&&match.prev&&match.prev.includes(i)?'👑':''); // 前回の勝者に👑
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* cfg:{N,grid,seed,wseed,gap,rs?,net?,me?,names?}。オンラインではホストが決めて全員に配る */
 // 落下の段階で落とす玉の数(試合の開始時にホストが決めた値。なければ FLOW の初期値)
@@ -628,7 +629,7 @@ function dropN(ph){const k=FLOW.slice(0,ph).filter(f=>f.k==='drop').length,v=mat
 let lastWin=null; // 前の試合の勝者 {net,N,ids}。メニューに戻ると消える
 function startMatch(N,cfg){
   if(live)return;
-  cfg=cfg||{N:N||world.N,grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap,timer:ui.offTimer,gb:goalBlock,balls:ui.balls.slice(),simG:ui.simG};
+  cfg=cfg||{N:N||world.N,grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap,timer:ui.offTimer,gb:goalBlock,balls:ui.balls.slice(),simG:ui.simG,cpuN:ui.cpuN,cpuLv:ui.cpuLv};
   if(cfg.rs)Object.assign(RS,cfg.rs);if(cfg.gb!=null)goalBlock=!!cfg.gb;
   world=newWorld(cfg.N,cfg.grid);world.seed=cfg.wseed;
   // オンラインの席(色と順番)は入った順ではなく、ホストが配る種 ord から並べ替える。seat[ネットの番号]=席。再戦のたびに引き直す
@@ -637,7 +638,7 @@ function startMatch(N,cfg){
   // 再戦なら前回の勝者(オンラインはネットの番号で覚えている)の名前に👑
   const prev=lastWin&&lastWin.net===!!cfg.net&&lastWin.N===cfg.N?lastWin.ids.map(id=>cfg.net?seat[id]:id):[];
   match={seat,host:!!cfg.net&&cfg.me===0,prev,ph:0,turn:0,order:[],seed:cfg.seed,base:Math.floor(rng(cfg.seed,7,0,0)*cfg.N),gap:cfg.gap,q:[],bags:0,dropping:false,done:false,
-    net:!!cfg.net,simG:cfg.simG==null?true:!!cfg.simG,plans:[],me:cfg.net?seat[cfg.me]:-1,names,acts:[],gone:[],wait:false,lost:'',limit:cfg.net||cfg.timer?TURN_SEC:0,tStart:0,
+    net:!!cfg.net,simG:cfg.simG==null?true:!!cfg.simG,plans:[],cpu:cfg.net?[]:[...Array(cfg.N).keys()].map(i=>i>=cfg.N-Math.min(cfg.N-1,cfg.cpuN|0)),cpuLv:Math.max(0,Math.min(2,cfg.cpuLv|0)),cpuJ:null,me:cfg.net?seat[cfg.me]:-1,names,acts:[],gone:[],wait:false,lost:'',limit:cfg.net||cfg.timer?TURN_SEC:0,tStart:0,
     balls:(Array.isArray(cfg.balls)?cfg.balls:[]).slice(0,2).map(v=>Math.max(1,Math.min(60,v|0)))};
   $('winPop').hidden=true;ui.stamp=null;
   ui.ghosts=[];drawGhosts();clearPieceObjs();gridChanged();buildDividers();drawFace();openSheet(null);showHome(null);enterPhase(0);
@@ -704,6 +705,54 @@ function pumpActs(){
   if(match.net&&window.NET.isHost&&placePh()&&!simPh()&&match.gone[curPlayer()]){const k=match.ph+':'+match.turn;if(match.autoK!==k){match.autoK=k;window.NET.send({k:'pass',by:curPlayer(),proxy:1,tk:turnKey()})}}
 }
 const placePh=()=>inMatch()&&FLOW[match.ph].k==='place';
+/* ---- CPU(オフラインの対戦相手) ----
+   置き方の候補をいくつか作り、それぞれの盤面で数球を試し打ちして「自分の得点 − ほかの人の平均」が一番よいものを選ぶ。
+   試し打ちの位置は自分で引く(本番の落下の種は見ない=ズルをしない)。計算はフレームに分けて少しずつ進め、画面を止めない。
+   c:候補の数 s:試し打ちの球数 top:上位いくつからランダムに選ぶか(よわいほど雑) */
+const CPU_LV=[{name:'よわい',c:6,s:4,top:3},{name:'ふつう',c:14,s:6,top:1},{name:'つよい',c:26,s:10,top:1}],CPU_MS=10,CPU_WAIT=900;
+function cpuEval(w,st,d,seat,heat){
+  const N=w.N,t0=w.tally.slice(),g=gridOf(w);fire(w,st,d);let n=0;
+  while(inPlay(w)&&n<2400){tick(w);n++;w.ev.length=0;w.done.length=0;
+    if(heat&&!(n&3))for(const b of w.balls){if(b.y<GY0||b.y>GYB)continue;const[c,r]=g.at(b.x,b.y),k=kk(c,r);heat.set(k,(heat.get(k)||0)+1)}}
+  let me=0,ot=0;for(let i=0;i<N;i++){const v=w.tally[i]-t0[i];if(i===seat)me+=v;else ot+=v}
+  return me-ot/Math.max(1,N-1);
+}
+function cpuCands(w,seat,n,heat,Rn,what){
+  const g=gridOf(w),cells=allCells(g),hot=[...heat.entries()].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,40).map(e=>[Math.floor(e[0]/256)-64,e[0]%256-64]);
+  const pool=hot.length?hot:cells,gx=goalX(w.N,seat)+goalW(w.N)/2,low=cells.filter(([c,r])=>{const z=g.center(c,r);return z[1]>H*.55&&Math.abs(z[0]-gx)<goalW(w.N)*.6});
+  const out=[],seen=new Set(),gk=Object.keys(GIM),nr=w.grid==='sq'?4:6;
+  for(let tries=0;out.length<n&&tries<n*30;tries++){
+    const[hc,hr]=pool[Math.floor(Rn()*Rn()*pool.length)],c=hc+Math.floor(Rn()*3)-1,r=hr-Math.floor(Rn()*3);   /* 玉の通り道の少し上 */
+    const kind=what==='t'?offer()[Rn()<.5?0:1]:gk[Math.floor(Rn()*gk.length)],rot=Math.floor(Rn()*nr);let ex=null;
+    if(kind==='warp'){const e=(low.length?low:cells)[Math.floor(Rn()*(low.length||cells.length))];ex={bc:e[0],br:e[1]}}
+    else if(kind==='tunnel')ex={k:2+Math.floor(Rn()*6),dc:Math.floor(Rn()*5)-2};
+    else if(kind==='cannon')ex={a:[0,60,70,80,90,100,110][Math.floor(Rn()*7)]};
+    const p=makePiece({nextId:-1,grid:w.grid},kind,rot,c,r,seat,ex);
+    if(validate(w,p)||(kind==='tunnel'&&p.fp.length!==4))continue;
+    const a=[kind,rot,c,r,ex],key=JSON.stringify(a);if(seen.has(key))continue;seen.add(key);out.push(a)}
+  return out;
+}
+function* cpuThink(seat){
+  const lv=CPU_LV[match.cpuLv],f=FLOW[match.ph],base=cloneWorld(world);
+  let z=Math.floor(rng(match.seed,600+match.ph,match.turn,seat)*2147483645)+1;const Rn=()=>{z=(z*16807)%2147483647;return z/2147483647};
+  const shots=[];for(let j=0;j<lv.s;j++)shots.push([Math.floor(Rn()*33),Rn()<.5?-1:1]);
+  const heat=new Map();let b0=0;for(const[st,d]of shots){b0+=cpuEval(cloneWorld(base),st,d,seat,heat);yield}
+  const sc=[];
+  for(const a of cpuCands(base,seat,lv.c,heat,Rn,f.what)){const wb=cloneWorld(base);wb.pieces.push(makePiece(wb,a[0],a[1],a[2],a[3],seat,a[4]));let v=0;
+    for(const[st,d]of shots){v+=cpuEval(cloneWorld(wb),st,d,seat,null);yield}sc.push([v,a])}
+  if(!sc.length)return null;
+  sc.sort((x,y)=>y[0]-x[0]);const pick=sc[Math.floor(Rn()*Math.min(lv.top,sc.length))];
+  return lv.top===1&&pick[0]<b0?null:pick[1];   /* 置くと損なら(ふつう以上は)パス */
+}
+function cpuStep(t){
+  if(!inMatch()||match.net||!placePh()||live||!isCpu(curPlayer())){if(match)match.cpuJ=null;return}
+  const who=curPlayer(),k=turnKey();if(!match.cpuJ||match.cpuJ.k!==k)match.cpuJ={k,g:cpuThink(who),t0:t,res:undefined,sent:false};
+  const J=match.cpuJ;
+  if(J.res===undefined){const end=performance.now()+CPU_MS;while(performance.now()<end){const r=J.g.next();if(r.done){J.res=r.value;break}}}
+  if(J.res!==undefined&&!J.sent&&t-J.t0>CPU_WAIT){J.sent=true;act(J.res?{k:'place',by:who,tk:k,p:J.res}:{k:'pass',by:who,tk:k});if(!J.res)notice(pname(who)+'はパスしました')}
+}
+/* テスト用:その場で最後まで考えた結果を返す */
+function cpuThinkNow(seat){const g=cpuThink(seat);let r;do r=g.next();while(!r.done);return r.value}
 function matchPass(){if(!myTurn()||live)return;act({k:'pass',by:ui.owner,tk:turnKey()})}
 // 玉を落とすのはホストだけ(オフラインは誰でも)
 const canDrop=()=>!match.net||match.host;
@@ -728,16 +777,16 @@ function renderBanner(){
     const tmr=match.limit?'<span class="tm" id="tm"><i></i><b></b></span>':'',pass='<button class="btn" data-a="pass">パス</button>';
     if(f.k==='place'&&simPh()){const ds=[...Array(world.N).keys()].map(i=>`<b class="dot${planned(i)?'':' off'}" style="--c:${PC[i]}"></b>`).join('');
       if(match.net){const mine=!planned(match.me);h=`${step}<b>${mine?'同時にギミック':'公開待ち'}</b><span class="dots">${ds}</span>${mine?tmr+pass:''}`}
-      else{const who=curPlayer();h=`${step}${dot(who)}<b>${esc(pname(who))}の番</b><span>ギミック(ひみつ)</span>${tmr}${pass}`}}
+      else{const who=curPlayer(),cp=isCpu(who);h=`${step}${dot(who)}<b>${esc(pname(who))}の番</b><span>${cp?'考え中…':'ギミック(ひみつ)'}</span>${cp?'':tmr+pass}`}}
     else if(f.k==='place'){const who=curPlayer(),mine=!match.net||who===match.me,k=Math.floor(match.turn/match.order.length)+1;
-      h=`${step}${dot(who)}<b>${match.net&&mine?'あなた':esc(pname(who))}の番</b><span>${f.what==='t'?'ブロック':'ギミック'}${f.rounds>1?` ${k}/${f.rounds}`:''}</span>${match.limit?'<span class="tm" id="tm"><i></i><b></b></span>':''}${mine?'<button class="btn" data-a="pass">パス</button>':''}`}
+      const cp=isCpu(who);h=`${step}${dot(who)}<b>${match.net&&mine?'あなた':esc(pname(who))}の番</b><span>${cp?'考え中…':(f.what==='t'?'ブロック':'ギミック')+(f.rounds>1?` ${k}/${f.rounds}`:'')}</span>${match.limit&&!cp?'<span class="tm" id="tm"><i></i><b></b></span>':''}${mine&&!cp?'<button class="btn" data-a="pass">パス</button>':''}`}
     else{const n=dropN(match.ph);h=`${step}<b>${match.dropping?n+'球 落下中…':'ランダムに'+n+'球'}</b>${match.dropping?'':canDrop()?'<button class="btn y" data-a="drop">落とす!</button>':'<span>ホストが落とします</span>'}`}}
   if(el.innerHTML!==h){el.innerHTML=h;el.hidden=false;fit()}
 }
 // 手番が始まったときの演出(描画側のみ)。オンラインでは自分の番を大きく知らせる
 function turnFx(){
   const sim=simPh(),who=sim&&match.net?match.me:curPlayer(),mine=match.net&&who===match.me,el=$('turnPop');
-  const sub=sim?(match.net?'置き場所が被ると、被った人は置けません':'ほかの人は見ないでね'):match.limit?`${TURN_SEC}秒`:'';
+  const sub=isCpu(who)?'考え中…':sim?(match.net?'置き場所が被ると、被った人は置けません':'ほかの人は見ないでね'):match.limit?`${TURN_SEC}秒`:'';
   el.innerHTML=`<b class="dot" style="--c:${PC[who]}"></b>${sim&&match.net?'みんな同時にギミック!':mine?'あなたの番!':esc(pname(who))+'の番'}${sub?`<small>${sub}</small>`:''}`;
   el.style.setProperty('--c',PC[who]);el.className='turnPop'+(mine?' mine':'');void el.offsetWidth;el.classList.add('go');el.hidden=false;
   SFX.play(mine||!match.net?'myturn':'turn');if(mine&&navigator.vibrate)try{navigator.vibrate(60)}catch(e){}
@@ -878,7 +927,12 @@ const netH={
 function exitMatchQuiet(){lastWin=null;$('winPop').hidden=true;ui.stamp=null;match=null;cancelPend();ui.tool=tetKinds()[2];drawFace();changed()}
 $('home').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
   if(g==='lab'){showHome(null);if(match)exitMatch();if(isTet(ui.tool)&&!tetKinds().includes(ui.tool))ui.tool=tetKinds()[2];refreshUI();setStatus('ラボ:自由に置いて試せます')}else showHome(g)});
-$('hNSeg').onclick=e=>{const v=+e.target.dataset.v;if(v){homeN=v;on2('#hNSeg button',x=>+x===v)}};
+$('hNSeg').onclick=e=>{const v=+e.target.dataset.v;if(v){homeN=v;syncCpuSel()}};
+$('hCpuSeg').onclick=e=>{const v=e.target.dataset.v;if(v!=null&&!e.target.disabled){ui.cpuN=+v;syncCpuSel()}};
+$('hLvSeg').onclick=e=>{const v=e.target.dataset.v;if(v!=null){ui.cpuLv=+v;syncCpuSel()}};
+function syncCpuSel(){ui.cpuN=Math.min(ui.cpuN,homeN-1);on2('#hNSeg button',x=>+x===homeN);on2('#hCpuSeg button',x=>+x===ui.cpuN);on2('#hLvSeg button',x=>+x===ui.cpuLv);
+  document.querySelectorAll('#hCpuSeg button').forEach(b=>{b.disabled=+b.dataset.v>homeN-1});$('hLvSeg').hidden=!ui.cpuN}
+syncCpuSel();
 // 落とす玉の数の選択(オフラインの設定画面とロビーのホスト用。どちらも ui.balls を共有)
 {const opts=[3,5,8,10,12,15,20,25,30,40,50].map(v=>`<option value="${v}">${v}球</option>`).join('');
   for(const id of['hB1','hB2','lB1','lB2']){const el=$(id);el.innerHTML=opts;el.onchange=()=>{const k=id.endsWith('1')?0:1;ui.balls[k]=+el.value;syncBallSel()}}}
@@ -1056,7 +1110,7 @@ function frame(t){
     if(!liveBusy())endAll();else if(t>chipT){chipT=t+150;syncScores()}}
   if(ui.mode==='timing'){ui.swAcc+=dt*60;let moved=false;while(ui.swAcc>=ui.sweepT){ui.swAcc-=ui.sweepT;ui.swStep+=ui.swDir;if(ui.swStep>32){ui.swStep=31;ui.swDir=-1}else if(ui.swStep<0){ui.swStep=1;ui.swDir=1}moved=true}if(moved&&sheetOpen==='bulk')drawBulk()}
   if(boardFlare!==RS.flare+'|'+RS.sideG){rebuildBoard();fit()}
-  if(match){pumpActs();turnTimer()}
+  if(match){pumpActs();turnTimer();cpuStep(t)}
   syncPieces();syncBalls();
   for(const p of world.pieces)if(p._f>0)p._f=Math.max(0,p._f-dt*5);
   const[st,dr]=curAim();launcher.position.set(X(30+15*st),Y(RAILY),0);const ar=launcher.userData.ar;ar.position.x=dr>0?1.9:-1.9;ar.rotation.z=dr>0?-Math.PI/2:Math.PI/2;
@@ -1069,6 +1123,6 @@ function start(d){
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{drawFace();drawBulk()});
   requestAnimationFrame(frame);
 }
-window.__lab={get world(){return world},set world(v){world=v},get match(){return match},get stamps(){return stamps.length},get ballObjs(){return ballObjs.size},proj(x,y,z){const v=new THREE.Vector3(X(x),Y(y),z||0).project(camera),r=renderer.domElement.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},setView,dropN,hashOf,runShot,tick,addBall,cloneWorld,validate,sampleBoard,randomInto,newWorld,makePiece,ui,RS,shoot,GRIDS,gridChanged,changed,tryPlace,startMatch,matchPass,matchDrop,pickTool,FLOW,applyAct,offer:()=>offer(),curPlayer:()=>curPlayer(),showHome:x=>showHome(x)};
+window.__lab={cpuThinkNow,CPU_LV,get world(){return world},set world(v){world=v},get match(){return match},get stamps(){return stamps.length},get ballObjs(){return ballObjs.size},proj(x,y,z){const v=new THREE.Vector3(X(x),Y(y),z||0).project(camera),r=renderer.domElement.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},setView,dropN,hashOf,runShot,tick,addBall,cloneWorld,validate,sampleBoard,randomInto,newWorld,makePiece,ui,RS,shoot,GRIDS,gridChanged,changed,tryPlace,startMatch,matchPass,matchDrop,pickTool,FLOW,applyAct,offer:()=>offer(),curPlayer:()=>curPlayer(),showHome:x=>showHome(x)};
 start({});
 }

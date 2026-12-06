@@ -308,3 +308,30 @@ test('再生の長さは描画の回数(モニターの Hz・処理の重さ)に
   expect(b.fps).toBeLessThan(a.fps * 0.75);                    // 描画の回数はちゃんと減っている
   expect(Math.abs(b.sec - a.sec) / a.sec).toBeLessThan(0.2);    // それでも再生の長さはほぼ同じ
 });
+
+test('CPU:自分の番に自動で置き、人は CPU の番に操作できない。考える結果は毎回同じ', async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const L = window.__lab; L.ui.speed = 0; L.showHome(null);
+    L.ui.cpuN = 1; L.ui.cpuLv = 1; L.ui.offTimer = false; L.startMatch(2);
+    const m = L.match, cpu = m.cpu.slice();
+    while (!cpu[L.curPlayer()]) L.matchPass();
+    const a1 = JSON.stringify(L.cpuThinkNow(L.curPlayer())), a2 = JSON.stringify(L.cpuThinkNow(L.curPlayer()));
+    const n0 = L.world.pieces.length; L.matchPass(); const blocked = L.world.pieces.length === n0 && cpu[L.curPlayer()];
+    // 最後まで:人はパス、落とすのは人、CPU は自動
+    let g = 0; const placed = new Set();
+    while (!m.done && g++ < 3000) {
+      const f = L.FLOW[m.ph];
+      for (const p of L.world.pieces) if (p.owner === 1) placed.add(p.id);
+      if (f.k === 'drop') { if (!m.dropping) L.shoot(); } else if (!cpu[L.curPlayer()]) L.matchPass();
+      await new Promise((res) => setTimeout(res, 20));
+    }
+    L.ui.cpuN = 0;
+    return { cpu, same: a1 === a2, a1, blocked, done: m.done, placed: placed.size };
+  });
+  expect(r.cpu).toEqual([false, true]);
+  expect(r.same).toBe(true);
+  expect(r.a1).not.toBe('null');
+  expect(r.blocked).toBe(true);
+  expect(r.done).toBe(true);
+  expect(r.placed).toBeGreaterThan(0);
+});
