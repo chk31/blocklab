@@ -6,25 +6,25 @@
       "step": 16,
       "dir": 1,
       "res": "g3",
-      "hash": "ff06f87b"
+      "hash": "fec76818"
     },
     {
       "step": 5,
       "dir": -1,
       "res": "g0",
-      "hash": "216eab64"
+      "hash": "aae19c30"
     },
     {
       "step": 25,
       "dir": 1,
-      "res": "g3",
-      "hash": "b8151825"
+      "res": "g1",
+      "hash": "d5cb1966"
     },
     {
       "step": 10,
       "dir": -1,
-      "res": "g0",
-      "hash": "9f8e01ba"
+      "res": "g2",
+      "hash": "3c25ab7e"
     }
   ]
 }

@@ -16,12 +16,13 @@ const goalW=N=>(W*RS.flare-2*SG())/N;           // 色のゴール1つの幅
 const goalX=(N,i)=>-EXW()+SG()+i*goalW(N);      // i 番目のゴールの左端
 const PC=['#ff4d6d','#3b8bff','#ffc21a','#22c47a'],PN=['赤','青','黄','緑'];
 // バージョン表記。公開版は読み込みURLの ?v=コミットID も並べて出す
-const VERSION='0.8.1',BUILD=((document.currentScript&&/[?&]v=(\w+)/.exec(document.currentScript.src))||[])[1]||'dev';
+const VERSION='0.8.2',BUILD=((document.currentScript&&/[?&]v=(\w+)/.exec(document.currentScript.src))||[])[1]||'dev';
 const STAMPS=['👍','😂','😮','😱','🔥','👏','🙏','💥','😭','🎉']; // 待ち時間に貼れる絵文字
 
 /* ---------------- grids ---------------- */
-// 正方形は 30px×18列で横幅ちょうど。六角形は奇数の21列で横幅ちょうどにして、中央の列(q=10)を軸に左右対称にする(外接半径 540/32)
-const CELL=30,NC=18,NR=19,HR=W/32,HH=HR*SQ3;
+// 左右対称を優先して、どちらも列数を奇数にし、横幅ちょうどに収める(真ん中に1列ある)
+// 正方形は19列(1マス 540/19 ≒ 28.4px、縦は置ける範囲に入る20段)。六角形は21列(外接半径 540/32)で中央の列 q=10 が軸
+const CELL=W/19,NC=19,NR=Math.floor((GYB-GY0)/CELL),HR=W/32,HH=HR*SQ3;
 const HD=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
 const GRIDS={
   sq:{rotN:4,rotDeg:90,
@@ -39,7 +40,7 @@ const GRIDS={
 };
 const gridOf=w=>GRIDS[w.grid];
 const kk=(c,r)=>(c+64)*256+(r+64);
-function allCells(g){const a=[];if(g===GRIDS.sq){for(let r=0;r<NR;r++)for(let c=0;c<NC;c++)a.push([c,r])}else{for(let q=0;q<20;q++)for(let r=-12;r<24;r++)if(g.ok(q,r))a.push([q,r])}return a}
+function allCells(g){const a=[];if(g===GRIDS.sq){for(let r=0;r<NR;r++)for(let c=0;c<NC;c++)a.push([c,r])}else{for(let q=0;q<24;q++)for(let r=-12;r<26;r++)if(g.ok(q,r))a.push([q,r])}return a}
 
 /* pieces */
 const TET={I:[[0,0],[1,0],[2,0],[3,0]],O:[[0,0],[1,0],[0,1],[1,1]],T:[[0,0],[1,0],[2,0],[1,1]],S:[[1,0],[2,0],[0,1],[1,1]],Z:[[0,0],[1,0],[1,1],[2,1]],L:[[0,0],[0,1],[0,2],[1,2]],J:[[1,0],[1,1],[1,2],[0,2]]};
@@ -335,7 +336,7 @@ function capGeo(len,r){const k='c'+len.toFixed(2)+'_'+r;if(geoC[k])return geoC[k
 function cylGeo(r,h){const k='y'+r+'_'+h;if(geoC[k])return geoC[k];const g=new THREE.CylinderGeometry(r,r,h,24);g.rotateX(Math.PI/2);g.translate(0,0,h/2);return geoC[k]=g}
 function boxGeo(sz,rad,dep){const k='b'+sz+'_'+rad+'_'+dep;if(geoC[k])return geoC[k];const s=new THREE.Shape(),h=sz/2,r=rad;s.moveTo(-h+r,-h);s.lineTo(h-r,-h);s.quadraticCurveTo(h,-h,h,-h+r);s.lineTo(h,h-r);s.quadraticCurveTo(h,h,h-r,h);s.lineTo(-h+r,h);s.quadraticCurveTo(-h,h,-h,h-r);s.lineTo(-h,-h+r);s.quadraticCurveTo(-h,-h,-h+r,-h);const g=new THREE.ExtrudeGeometry(s,{depth:dep,bevelEnabled:true,bevelThickness:.16,bevelSize:.14,bevelSegments:2,curveSegments:4});g.translate(0,0,.16);return geoC[k]=g}
 function hexGeo(rad,dep){const k='h'+rad+'_'+dep;if(geoC[k])return geoC[k];const s=new THREE.Shape(),a=rad,b=rad*SQ3/2;s.moveTo(a,0);s.lineTo(a/2,b);s.lineTo(-a/2,b);s.lineTo(-a,0);s.lineTo(-a/2,-b);s.lineTo(a/2,-b);s.closePath();const g=new THREE.ExtrudeGeometry(s,{depth:dep,bevelEnabled:true,bevelThickness:.16,bevelSize:.14,bevelSegments:2});g.translate(0,0,.16);return geoC[k]=g}
-const cellGeo=(grid,dep)=>grid==='hex'?hexGeo(HR/10-.22,dep):boxGeo(2.66,.42,dep);
+const cellGeo=(grid,dep)=>grid==='hex'?hexGeo(HR/10-.22,dep):boxGeo(CELL/10-.34,.42,dep);
 const sphGeo=new THREE.SphereGeometry(.9,24,16),dotGeo=new THREE.SphereGeometry(.24,10,8);
 function localCap(ax,ay,bx,by,r,mat,ol){const L=Math.sqrt((bx-ax)**2+(by-ay)**2)/10;const m=M(capGeo(L,r/10),mat,ol);m.position.set((ax+bx)/20,-(ay+by)/20,0);m.rotation.z=-Math.atan2(by-ay,bx-ax);return m}
 const ballMat=toon('#e7edf8'),gold=toon('#ffcf3a'),white=toon('#ffffff'),navy=toon('#1d2550'),projMat=toon('#ff7a3d'),tunMat=toon('#e7edf8',{transparent:true,opacity:.35});
