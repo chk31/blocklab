@@ -20,18 +20,17 @@
       </div>
       <div class="winBody">
         <div data-s="match" hidden>
-          <div class="sub" style="margin-top:0">人数</div>
-          <div class="seg" id="mNSeg"><button data-v="2">2人</button><button data-v="3">3人</button><button data-v="4">4人</button></div>
+          <div class="sub" style="margin-top:0">1ゲームの流れ</div>
           <ol class="flow">
-            <li>ブロックを1人3つずつ</li>
-            <li>ギミックを1人1つずつ</li>
+            <li>ブロックを1人3つ(1つずつ交代、2つの候補から選ぶ)</li>
+            <li>ギミックを1人1つ</li>
             <li>ランダムに10球</li>
-            <li>ギミックを1人1つずつ</li>
-            <li>ブロックを1人3つずつ</li>
+            <li>ギミックを1人1つ</li>
+            <li>ブロックを1人3つ</li>
             <li>ランダムに15球</li>
           </ol>
-          <div class="row" style="margin-top:10px"><button class="btn y grow" id="mStart">新しい試合を始める</button></div>
-          <div class="row" style="margin-top:8px"><button class="btn grow" id="mLab">ラボ(自由に置いて試す)</button></div>
+          <p class="note">先手は試合ごとにランダム。後半(4〜5)は順番が逆になります。</p>
+          <div class="row" style="margin-top:10px"><button class="btn y grow" id="mHome">メインメニューへ</button></div>
         </div>
         <div data-s="shoot" hidden>
           <div class="sub" style="margin-top:0">発射のしかた</div>
@@ -101,6 +100,37 @@
       </div>
     </div>
     <div class="banner" id="banner" hidden></div>
+    <div class="home" id="home" hidden>
+      <div class="homeCard">
+        <h1 class="logo">ブロックラボ</h1>
+        <div data-h="top">
+          <button class="btn y big wide" data-go="off">オフライン対戦</button>
+          <button class="btn b big wide" data-go="on">オンライン対戦</button>
+          <button class="btn big wide" data-go="lab">ラボ</button>
+        </div>
+        <div data-h="off" hidden>
+          <div class="sub">人数(1台で交代して遊ぶ)</div>
+          <div class="seg" id="hNSeg"><button data-v="2">2人</button><button data-v="3">3人</button><button data-v="4">4人</button></div>
+          <button class="btn y big wide" id="hOffStart">はじめる</button>
+          <button class="btn wide" data-go="top">もどる</button>
+        </div>
+        <div data-h="on" hidden>
+          <label class="fld"><span>表示名</span><input type="text" id="hName" maxlength="10" placeholder="なまえ" autocomplete="nickname"></label>
+          <label class="fld"><span>部屋コード(4桁の数字)</span><input type="text" id="hCode" inputmode="numeric" maxlength="4" placeholder="1234" autocomplete="off"></label>
+          <p class="note">同じコードを入れた人どうしで対戦します。最初に入った人がホストです。</p>
+          <button class="btn b big wide" id="hJoin">参加する</button>
+          <p class="note err" id="hMsg"></p>
+          <button class="btn wide" data-go="top">もどる</button>
+        </div>
+        <div data-h="lobby" hidden>
+          <div class="lobbyHead"><span>部屋 <b id="lCode"></b></span><span id="lCount"></span></div>
+          <ul class="plist" id="lList"></ul>
+          <button class="btn y big wide" id="lStart">開始する</button>
+          <p class="note" id="lMsg"></p>
+          <button class="btn wide" id="lLeave">抜ける</button>
+        </div>
+      </div>
+    </div>
     <div class="toast info" id="hint" hidden></div>
     <div class="toast" id="status" hidden></div>
     <div class="bottom" id="bottom">
@@ -128,6 +158,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="src/tables.js"></script>
 <script src="src/sound.js"></script>
+<script src="src/net.js"></script>
 <script src="src/main.js"></script>
 </body>
 </html>

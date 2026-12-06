@@ -58,18 +58,47 @@ test('ギミック:ワープ・×3ゲート・トンネル・大砲', async ({ p
 
 test('試合:6段階の流れを最後まで進められる', async ({ page }) => {
   const r = await page.evaluate(() => {
-    const L = window.__lab; L.ui.speed = 0; L.startMatch(2);
-    const seen = []; let guard = 0;
-    while (!L.match.done && guard++ < 50) {
+    const L = window.__lab; L.ui.speed = 0; L.showHome(null); L.startMatch(2);
+    const seen = [], who = []; let guard = 0;
+    while (!L.match.done && guard++ < 80) {
       const f = L.FLOW[L.match.ph]; seen.push(f.k);
-      if (f.k === 'drop') L.shoot(); else L.matchPass();
+      if (f.k === 'drop') L.shoot(); else { who.push(L.match.ph + ':' + L.curPlayer()); L.matchPass(); }
     }
     const t = L.world.tally;
-    return { done: L.match.done, phases: [...new Set(seen)], balls: t[0] + t[1] <= 25 };
+    return { done: L.match.done, phases: [...new Set(seen)], balls: t[0] + t[1] <= 25, who };
   });
   expect(r.done).toBe(true);
   expect(r.phases).toEqual(['place', 'drop']);
   expect(r.balls).toBe(true);
+  // 1つずつ交代(1人3つ×2人=6手)、後半は順番が逆
+  const ph0 = r.who.filter(x => x[0] === '0').map(x => x.slice(2)), ph4 = r.who.filter(x => x[0] === '4').map(x => x.slice(2));
+  expect(ph0.length).toBe(6);
+  expect(ph0[0]).not.toBe(ph0[1]);
+  expect(ph4).toEqual(ph0.slice().reverse());
+});
+
+test('試合:ブロックは山の先頭2つから選び、山には全種類が入っている', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const L = window.__lab; L.ui.speed = 0; L.showHome(null); L.startMatch(2);
+    const offers = [], picked = [];
+    for (let i = 0; i < 6; i++) {
+      const o = L.offer(); offers.push(o.length);
+      const k = o[i % 2], m = L.match, G = L.GRIDS[L.world.grid];
+      L.pickTool(k);
+      let done = false;
+      for (let rr = 2; rr < 18 && !done; rr++) for (let c = 0; c < 20 && !done; c++) {
+        if (!G.ok(c, rr)) continue;
+        if (!L.validate(L.world, L.makePiece({ nextId: -1, grid: L.world.grid }, k, 0, c, rr, m.order[m.turn % 2]))) { L.tryPlace(c, rr); done = true; }
+      }
+      picked.push(k);
+    }
+    return { offers, picked, n: L.world.pieces.length };
+  });
+  expect(r.offers).toEqual([2, 2, 2, 2, 2, 2]);
+  expect(r.n).toBe(6);
+  // 同じ種の山は全種類を1回ずつ含む
+  const bag = await page.evaluate(() => { const L = window.__lab; L.startMatch(2); const q = []; for (let i = 0; i < 7; i++) { q.push(L.match.q[0]); L.match.q.shift(); } return q; });
+  expect(new Set(bag).size).toBe(7);
 });
 
 test('同じショットを繰り返しても結果が変わらない(正方形・六角形)', async ({ page }) => {

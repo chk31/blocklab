@@ -1,6 +1,6 @@
 {
   "name": "blocklab",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "private": true,
   "description": "玉取りパチンコ ブロックラボ(検証用サイト)",
   "type": "module",
@@ -11,6 +11,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.48.0",
-    "http-server": "^14.1.1"
+    "http-server": "^14.1.1",
+    "peer": "^1.0.2"
   }
 }

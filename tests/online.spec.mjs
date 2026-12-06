@@ -1,0 +1,59 @@
+// オンライン対戦の回帰テスト:ローカルのシグナリングサーバー(tests/peer-server.cjs)で2人が同じ部屋に入り、
+// 1試合を最後まで進めて、両方の盤面ハッシュと得点が一致することを確かめる
+import { test, expect } from '@playwright/test';
+
+test.skip(({ browserName, isMobile }) => browserName !== 'chromium' || isMobile, 'WebRTC の自動テストは chromium だけで行う');
+
+async function open(browser, name) {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.addInitScript(() => { window.__peerOpts = { host: '127.0.0.1', port: 9000, path: '/', secure: false, config: { iceServers: [] } }; });
+  await page.goto('/');
+  await page.waitForFunction(() => !!window.__lab);
+  await page.click('[data-go=on]');
+  await page.fill('#hName', name);
+  await page.fill('#hCode', '7351');
+  await page.click('#hJoin');
+  await page.waitForSelector('[data-h=lobby]:not([hidden])', { timeout: 20000 });
+  return page;
+}
+
+// 自分の番なら置ける場所を探して置く(ブロックは候補の1つ目、ギミックはバンパー)。落とす段階はホストが押す
+const step = (p) => p.evaluate(() => {
+  const L = window.__lab, m = L.match; if (!m) return 'none'; if (m.done) return 'done'; if (m.wait) return 'wait';
+  const f = L.FLOW[m.ph];
+  if (f.k === 'drop') { if (m.me === 0 && !m.dropping) L.matchDrop(); return 'drop'; }
+  if (L.curPlayer() !== m.me) return 'other';
+  const kind = f.what === 't' ? L.offer()[0] : 'bumper'; L.pickTool(kind);
+  const w = L.world, G = L.GRIDS[w.grid];
+  for (let r = 2; r < 18; r++) for (let c = 0; c < 20; c++) {
+    if (!G.ok(c, r) || (c * 7 + r * 3 + m.turn) % 4) continue;
+    if (!L.validate(w, L.makePiece({ nextId: -1, grid: w.grid }, kind, 0, c, r, m.me))) { L.tryPlace(c, r); return 'place'; }
+  }
+  L.matchPass(); return 'pass';
+});
+
+test('2人で部屋に入り、1試合の結果が両方で一致する', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const A = await open(browser, 'ホスト');
+  const B = await open(browser, 'ゲスト');
+  await expect(A.locator('#lCount')).toHaveText(/^2人/);
+  await expect(B.locator('#lStart')).toBeHidden();
+  await expect(B.locator('#lList')).toContainText('ホスト');
+  await A.click('#lStart');
+  for (const p of [A, B]) await p.waitForFunction(() => window.__lab.match && window.__lab.match.net, null, { timeout: 15000 });
+  for (const p of [A, B]) await p.evaluate(() => { window.__lab.ui.speed = 0; });
+  const t0 = Date.now();
+  while (Date.now() - t0 < 150_000) {
+    const r = await Promise.all([A, B].map(step));
+    if (r.every((x) => x === 'done')) break;
+    await A.waitForTimeout(50);
+  }
+  const res = await Promise.all([A, B].map((p) => p.evaluate(() => ({ done: window.__lab.match.done, hash: window.__lab.hashOf(window.__lab.world), tally: window.__lab.world.tally.slice(0, 2), n: window.__lab.world.pieces.length }))));
+  expect(res[0].done).toBe(true);
+  expect(res[0].n).toBeGreaterThan(4);
+  expect(res[1]).toEqual(res[0]);
+  // もう一度:ホストが押すと同じ2人で次の試合が始まる
+  await A.click('#banner [data-a=again]');
+  await B.waitForFunction(() => window.__lab.match && !window.__lab.match.done && window.__lab.match.ph === 0, null, { timeout: 15000 });
+});
