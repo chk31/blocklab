@@ -16,7 +16,7 @@ const goalW=N=>(W*RS.flare-2*SG())/N;           // 色のゴール1つの幅
 const goalX=(N,i)=>-EXW()+SG()+i*goalW(N);      // i 番目のゴールの左端
 const PC=['#ff4d6d','#3b8bff','#ffc21a','#22c47a'],PN=['赤','青','黄','緑'];
 // バージョン表記。公開版は読み込みURLの ?v=コミットID も並べて出す
-const VERSION='0.11.0',BUILD=((document.currentScript&&/[?&]v=(\w+)/.exec(document.currentScript.src))||[])[1]||'dev';
+const VERSION='0.11.1',BUILD=((document.currentScript&&/[?&]v=(\w+)/.exec(document.currentScript.src))||[])[1]||'dev';
 const STAMPS=['👍','😂','😮','😱','🔥','👏','🙏','💥','😭','🎉']; // 待ち時間に貼れる絵文字
 
 /* ---------------- grids ---------------- */
@@ -1045,10 +1045,15 @@ new ResizeObserver(fit).observe(view);new ResizeObserver(fit).observe($('bottom'
 
 /* main loop */
 let last=performance.now(),chipT=0;
+const LIVE_MAX=240,LIVE_FX=8;
 function frame(t){
   requestAnimationFrame(frame);   // 先に次を予約し、途中で例外が出ても描画が止まらないようにする
-  const dt=Math.min(.05,(t-last)/1000);last=t;
-  if(live){live.acc=(live.acc||0)+(ui.speed||1);for(;live.acc>=1&&liveBusy();live.acc--){liveTick();consumeEvents(true);if(world.done.length)settleDone()}if(!liveBusy())endAll();else if(t>chipT){chipT=t+150;syncScores()}}
+  const raw=Math.max(0,(t-last)/1000),dt=Math.min(.05,raw);last=t;
+  /* 玉は経過時間で進める(1ティック=1/60秒×速度)。描画の回数(モニターの Hz や処理の重さ)では再生の長さが変わらない。
+     重くて遅れた分・ウィンドウが隠れて止まっていた分は、1回の描画で最大 LIVE_MAX ティックずつ追いつく(追いつき中は演出を省く) */
+  if(live){live.acc=(live.acc||0)+Math.min(120,raw)*60*(ui.speed||1);const n=Math.min(LIVE_MAX,Math.floor(live.acc)),fx=n<=LIVE_FX;
+    for(let i=0;i<n&&liveBusy();i++){live.acc--;liveTick();consumeEvents(fx);if(world.done.length)settleDone()}
+    if(!liveBusy())endAll();else if(t>chipT){chipT=t+150;syncScores()}}
   if(ui.mode==='timing'){ui.swAcc+=dt*60;let moved=false;while(ui.swAcc>=ui.sweepT){ui.swAcc-=ui.sweepT;ui.swStep+=ui.swDir;if(ui.swStep>32){ui.swStep=31;ui.swDir=-1}else if(ui.swStep<0){ui.swStep=1;ui.swDir=1}moved=true}if(moved&&sheetOpen==='bulk')drawBulk()}
   if(boardFlare!==RS.flare+'|'+RS.sideG){rebuildBoard();fit()}
   if(match){pumpActs();turnTimer()}

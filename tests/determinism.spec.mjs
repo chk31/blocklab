@@ -291,3 +291,20 @@ test('試合:ギミックは全員が同時に置き、置き場所が被った�
   expect(r.ph).toBe(2);
   expect(r.seq).toEqual([false, 1, 1]);
 });
+
+test('再生の長さは描画の回数(モニターの Hz・処理の重さ)によらず、経過時間で決まる', async ({ page }) => {
+  const run = (busy) => page.evaluate(async (busy) => {
+    const L = window.__lab; L.showHome(null); L.ui.speed = 1; L.ui.mode = 'pick'; L.ui.pos = 2; L.ui.dir = 1;
+    // 重い端末のまね:毎フレーム busy ミリ秒ふさいで、描画の回数を落とす
+    let on = true, frames = 0;
+    const hog = () => { if (!on) return; frames++; const t = performance.now(); while (performance.now() - t < busy); requestAnimationFrame(hog); };
+    requestAnimationFrame(hog); await new Promise((r) => setTimeout(r, 100)); frames = 0;
+    const t0 = performance.now(); L.shoot();
+    while (L.world.balls.length) await new Promise((r) => setTimeout(r, 10));
+    const sec = (performance.now() - t0) / 1000; on = false;
+    return { sec, fps: frames / sec };
+  }, busy);
+  const a = await run(0), b = await run(30);
+  expect(b.fps).toBeLessThan(a.fps * 0.75);                    // 描画の回数はちゃんと減っている
+  expect(Math.abs(b.sec - a.sec) / a.sec).toBeLessThan(0.2);    // それでも再生の長さはほぼ同じ
+});
