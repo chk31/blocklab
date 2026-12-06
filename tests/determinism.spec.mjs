@@ -215,3 +215,40 @@ test('盤面のグリッドは左右対称(正方形・六角形)', async ({ pag
   });
   expect(r).toEqual({ sq: 0, hex: 0 });
 });
+
+test('トンネルは盤面の高さの1/3まで、少しだけ斜めにできる。×3ゲートは下1/3に置けない', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const L = window.__lab, w = L.newWorld(2, 'sq');
+    const v = (k, rot, c, rr, ex) => L.validate(w, L.makePiece({ nextId: -1, grid: 'sq' }, k, rot, c, rr, 0, ex));
+    // 斜めのトンネルに落とした玉は出口の位置から出てくる
+    const ww = L.newWorld(2, 'sq'), tp = L.makePiece(ww, 'tunnel', 0, 6, 3, 0, { k: 6, dc: 2 }); ww.pieces.push(tp);
+    const [ex] = L.GRIDS.sq.center(tp.fp[0][0], tp.fp[0][1]); L.addBall(ww, ex + 5, 40, 0, 0);
+    let out = null, n = 0; while (ww.balls.length && n < 3000) { L.tick(ww); n++; for (const e of ww.ev) if (e.t === 'tunOut') out = e.x; ww.ev.length = 0; }
+    const [ox] = L.GRIDS.sq.center(tp.fp[2][0], tp.fp[2][1]);
+    return {
+      ok9: v('tunnel', 0, 5, 2, { k: 9 }), long10: v('tunnel', 0, 5, 2, { k: 10 }),
+      slant: v('tunnel', 0, 5, 2, { k: 6, dc: 2 }), steep: v('tunnel', 0, 5, 2, { k: 4, dc: 3 }), near: v('tunnel', 0, 5, 2, { k: 1 }),
+      gateHi: v('gate', 0, 8, 10), gateLo: v('gate', 0, 8, 16),
+      out: out !== null && Math.abs(out - ox) < 20,
+    };
+  });
+  expect(r.ok9).toBe(''); expect(r.long10).toContain('長すぎ');
+  expect(r.slant).toBe(''); expect(r.steep).toContain('傾き'); expect(r.near).toContain('2段以上');
+  expect(r.gateHi).toBe(''); expect(r.gateLo).toContain('下1/3');
+  expect(r.out).toBe(true);
+});
+
+test('×3の玉:バンパーの得点にも倍率が効き、やり直しゴールで打ち直しても倍率を保つ', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const L = window.__lab;
+    const w = L.newWorld(2, 'sq'); w.pieces.push(L.makePiece(w, 'gate', 0, 9, 3, 0), L.makePiece(w, 'bumper', 0, 9, 9, 1));
+    const [gx] = L.GRIDS.sq.center(9, 3); L.addBall(w, gx + 14, 40, 0, 0);
+    let bump = null, n = 0; while (w.balls.length && n < 3000) { L.tick(w); n++; for (const e of w.ev) if (e.t === 'score') bump = e.v; w.ev.length = 0; }
+    const w2 = L.newWorld(2, 'sq'), b = L.addBall(w2, 20, 700, -50, 200); b.val = 3;
+    let rf = 0, goal = null; n = 0; while (w2.balls.length && n < 5000) { L.tick(w2); n++; for (const e of w2.ev) { if (e.t === 'refire') rf++; if (e.t === 'goal') goal = e.v; } w2.ev.length = 0; }
+    return { bump, rf, goal };
+  });
+  expect(r.bump).toBe(3);
+  expect(r.rf).toBeGreaterThan(0);
+  expect([3, null]).toContain(r.goal);
+});
