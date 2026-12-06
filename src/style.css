@@ -160,3 +160,19 @@ input[type=text]{font:inherit;font-size:16px;border:3px solid var(--ink);border-
 .plist em{font-style:normal;font-size:12px;background:var(--yellow);border:2px solid var(--ink);border-radius:999px;padding:0 8px}
 .plist em.me{background:var(--mint)}
 .tools.wait{opacity:.55}
+/* 手番の演出と持ち時間 */
+.turnPop{position:absolute;left:50%;top:38%;z-index:8;pointer-events:none;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;background:#fff;border:4px solid var(--ink);border-radius:999px;padding:8px 22px 8px 14px;box-shadow:0 6px 0 var(--ink);font-weight:800;font-size:24px;white-space:nowrap;opacity:0}
+.turnPop .dot{width:22px;height:22px}
+.turnPop small{font-size:14px;color:var(--mute);margin-left:4px}
+.turnPop.mine{font-size:36px;padding:12px 30px 12px 18px;background:var(--yellow);border-width:5px}
+.turnPop.go{animation:turnIn 1.4s ease-out forwards}
+.turnPop.mine.go{animation:turnInBig 1.9s ease-out forwards}
+@keyframes turnIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}20%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%) scale(1)}}
+@keyframes turnInBig{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(-8deg)}10%{opacity:1;transform:translate(-50%,-50%) scale(1.2) rotate(3deg)}18%{transform:translate(-50%,-50%) scale(.95) rotate(-1deg)}26%{transform:translate(-50%,-50%) scale(1) rotate(0)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-75%) scale(1)}}
+.banner .tm{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:52px;height:26px;border:3px solid var(--ink);border-radius:999px;background:var(--well);overflow:hidden;font-variant-numeric:tabular-nums}
+.banner .tm i{position:absolute;left:0;top:0;bottom:0;background:var(--mint);transition:width .2s linear}
+.banner .tm b{position:relative;font-size:15px}
+.banner .tm b::after{content:"秒";font-size:10px;margin-left:1px}
+.banner .tm.hurry{animation:hurry .5s ease-in-out infinite alternate}
+.banner .tm.hurry i{background:var(--pink)}
+@keyframes hurry{to{transform:scale(1.15)}}

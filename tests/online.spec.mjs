@@ -43,6 +43,11 @@ test('2人で部屋に入り、1試合の結果が両方で一致する', async 
   await A.click('#lStart');
   for (const p of [A, B]) await p.waitForFunction(() => window.__lab.match && window.__lab.match.net, null, { timeout: 15000 });
   for (const p of [A, B]) await p.evaluate(() => { window.__lab.ui.speed = 0; });
+  // 持ち時間:手番の人の時計を30秒進めると、自動でパスされて両方で次の手番になる
+  const who = await A.evaluate(() => window.__lab.curPlayer());
+  await (who === 0 ? A : B).evaluate(() => { window.__lab.match.tStart -= 30500; });
+  for (const p of [A, B]) await p.waitForFunction(() => window.__lab.match.turn === 1, null, { timeout: 10000 });
+  await expect(A.locator('#banner .tm')).toBeVisible();
   const t0 = Date.now();
   while (Date.now() - t0 < 150_000) {
     const r = await Promise.all([A, B].map(step));

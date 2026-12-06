@@ -252,7 +252,7 @@ function decode(str){str=str.trim();if(!str.startsWith('B1.'))throw new Error('B
 
 /* ---------------- app state ---------------- */
 let world=newWorld(4,'sq');
-const ui={tool:'T',rot:0,canV:90,owner:0,mode:'timing',sweepT:3,swStep:0,swDir:1,swAcc:0,pos:16,dir:1,guide:'none',speed:.5,restore:false,hover:null,touchPrev:null,ghosts:[],ver:0,bulk:null,bulkRunning:false,rndN:12,tab:'t',rdN:10,rdGap:18,winTab:'match',drag:null,view:(()=>{try{return localStorage.getItem('tamatori-blocklab-view')==='flat'?'flat':'persp'}catch(e){return'persp'}})()};
+const ui={tool:'T',rot:0,canV:90,offTimer:true,owner:0,mode:'timing',sweepT:3,swStep:0,swDir:1,swAcc:0,pos:16,dir:1,guide:'none',speed:.5,restore:false,hover:null,touchPrev:null,ghosts:[],ver:0,bulk:null,bulkRunning:false,rndN:12,tab:'t',rdN:10,rdGap:18,winTab:'match',drag:null,view:(()=>{try{return localStorage.getItem('tamatori-blocklab-view')==='flat'?'flat':'persp'}catch(e){return'persp'}})()};
 let undoS=[],redoS=[],live=null,vcache={key:'',msg:''};
 /* 試合の流れ:what は置くもの(t=ブロック/g=ギミック)、rounds は1人が置く数(1つ置くごとに次の人へ) */
 const FLOW=[{k:'place',what:'t',rounds:3},{k:'place',what:'g',rounds:1},{k:'drop',n:10},{k:'place',what:'g',rounds:1},{k:'place',what:'t',rounds:3},{k:'drop',n:15}];
@@ -345,7 +345,7 @@ function buildPiece(p,grid,ghost){
       break}
     case'cannon':{ // 台座と砲身。玉が入ると砲身が膨らむ
       const R=CAN_R[grid]/10;add(M(cylGeo(R,1.2),mat,ol));const piv=add(new THREE.Group());piv.position.z=1.6;
-      const barrel=localCap(0,0,R*10+12,0,7,ghost?mat:navy,ol);piv.add(barrel);const mz=M(new THREE.TorusGeometry(.75,.25,8,16),ghost?mat:white,ol);mz.rotation.y=Math.PI/2;mz.position.set(R+1.2,0,1.2);piv.add(mz);
+      const barrel=localCap(0,0,R*10+20,0,9,ghost?mat:navy,ol);piv.add(barrel);const mz=M(new THREE.TorusGeometry(.75,.25,8,16),ghost?mat:white,ol);mz.rotation.y=Math.PI/2;mz.position.set(R+2,0,1.2);piv.add(mz);
       const dome=add(M(new THREE.SphereGeometry(R*.55,18,12),ghost?mat:white,ol));dome.position.z=1.4;
       upd=()=>{piv.rotation.z=-p.st.a*Math.PI/60;const k=p.st.load?1+.25*Math.sin(performance.now()/40):1;piv.scale.set(1,k,k)};break}
   }
@@ -539,6 +539,8 @@ const on2=(sel,f)=>document.querySelectorAll(sel).forEach(b=>b.classList.toggle(
 const DROP1=FLOW.findIndex(f=>f.k==='drop');
 function phaseOrder(ph){const N=world.N,o=[...Array(N).keys()].map(i=>(match.base+i)%N);return ph>DROP1?o.reverse():o}
 const curPlayer=()=>match.order[match.turn%match.order.length];
+const turnKey=()=>match.ph*100+match.turn;   // 行動がどの手番のものか(時間切れのパスが二重に届いても次の人の番を飛ばさないように)
+const TURN_SEC=30;
 const myTurn=()=>inMatch()&&FLOW[match.ph].k==='place'&&(!match.net||curPlayer()===match.me)&&!match.wait;
 // ブロックの山:全種類を種から決まるランダム順に並べ、先頭の2つが選べる。足りなくなったら次の山を足す
 function refillBag(){while(match.q.length<2){const ks=tetKinds().slice(),n=match.bags++;for(let i=ks.length-1;i>0;i--){const j=Math.floor(rng(match.seed,91,n,i)*(i+1));const t=ks[i];ks[i]=ks[j];ks[j]=t}match.q.push(...ks)}}
@@ -548,11 +550,11 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* cfg:{N,grid,seed,wseed,gap,rs?,net?,me?,names?}。オンラインではホストが決めて全員に配る */
 function startMatch(N,cfg){
   if(live)return;
-  cfg=cfg||{N:N||world.N,grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap};
+  cfg=cfg||{N:N||world.N,grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap,timer:ui.offTimer};
   if(cfg.rs)Object.assign(RS,cfg.rs);
   world=newWorld(cfg.N,cfg.grid);world.seed=cfg.wseed;
   match={ph:0,turn:0,order:[],seed:cfg.seed,base:Math.floor(rng(cfg.seed,7,0,0)*cfg.N),gap:cfg.gap,q:[],bags:0,dropping:false,done:false,
-    net:!!cfg.net,me:cfg.net?cfg.me:-1,names:cfg.names||null,acts:[],gone:[],wait:false,lost:''};
+    net:!!cfg.net,me:cfg.net?cfg.me:-1,names:cfg.names||null,acts:[],gone:[],wait:false,lost:'',limit:cfg.net||cfg.timer?TURN_SEC:0,tStart:0};
   ui.ghosts=[];drawGhosts();clearPieceObjs();gridChanged();buildDividers();drawFace();openSheet(null);showHome(null);enterPhase(0);
 }
 function enterPhase(ph){
@@ -564,6 +566,7 @@ function enterPhase(ph){
 function beginTurn(){
   const f=FLOW[match.ph];ui.owner=curPlayer();ui.tab=f.what;cancelPend();ui.rot=0;ui.touchPrev=null;
   if(f.what==='t'){refillBag();if(!offer().includes(ui.tool))ui.tool=offer()[0]}else if(!GIM[ui.tool])ui.tool='bumper';previewKey='';
+  match.tStart=performance.now();match.tickS=-1;turnFx();
 }
 function afterPlace(){
   if(++match.turn<match.order.length*FLOW[match.ph].rounds){beginTurn();changed();return}
@@ -574,7 +577,7 @@ function afterPlace(){
 function act(a){if(match&&match.net){match.wait=a.k!=='drop';window.NET.send(a);refreshUI();return}applyAct(a)}
 function applyAct(a){
   if(!inMatch())return;const f=FLOW[match.ph];if(match.net&&a.by===match.me)match.wait=false;
-  if(a.k==='place'||a.k==='pass'){if(f.k!=='place'||a.by!==curPlayer())return}
+  if(a.k==='place'||a.k==='pass'){if(f.k!=='place'||a.by!==curPlayer()||(a.tk!=null&&a.tk!==turnKey()))return}
   if(a.k==='place'){const[kind,rot,c,r,ex]=a.p;if(f.what==='t'?!offer().includes(kind):!GIM[kind])return;
     const p=makePiece(world,kind,rot|0,c|0,r|0,a.by,ex);if(validate(world,p)){world.nextId--;return}
     world.pieces.push(p);if(f.what==='t')match.q.splice(match.q.indexOf(kind),1);
@@ -588,10 +591,10 @@ const gimCenterAny=p=>isTet(p.kind)?gridOf(world).center(p.cells[0].c,p.cells[0]
 function pumpActs(){
   if(!match||live)return;
   while(match.acts.length&&!live)applyAct(match.acts.shift());
-  if(match.net&&window.NET.isHost&&placePh()&&match.gone[curPlayer()]){const k=match.ph+':'+match.turn;if(match.autoK!==k){match.autoK=k;window.NET.send({k:'pass',by:curPlayer(),proxy:1})}}
+  if(match.net&&window.NET.isHost&&placePh()&&match.gone[curPlayer()]){const k=match.ph+':'+match.turn;if(match.autoK!==k){match.autoK=k;window.NET.send({k:'pass',by:curPlayer(),proxy:1,tk:turnKey()})}}
 }
 const placePh=()=>inMatch()&&FLOW[match.ph].k==='place';
-function matchPass(){if(!myTurn()||live)return;act({k:'pass',by:curPlayer()})}
+function matchPass(){if(!myTurn()||live)return;act({k:'pass',by:curPlayer(),tk:turnKey()})}
 function matchDrop(){if(!inMatch()||FLOW[match.ph].k!=='drop'||match.dropping||live)return;act({k:'drop',ph:match.ph})}
 function startDrop(){
   match.dropping=true;cancelPend();
@@ -611,9 +614,27 @@ function renderBanner(){
     h=`<span class="big">${win.length>1?'引き分け!':dot(win[0])+esc(pname(win[0]))+'の勝ち!'}</span><span class="sc">${t.map((v,i)=>dot(i)+v).join(' ')}</span>${again}<button class="btn" data-a="home">メニューへ</button>`}
   else{const f=FLOW[match.ph];
     if(f.k==='place'){const who=curPlayer(),mine=!match.net||who===match.me,k=Math.floor(match.turn/match.order.length)+1;
-      h=`${step}${dot(who)}<b>${match.net&&mine?'あなた':esc(pname(who))}の番</b><span>${f.what==='t'?'ブロック':'ギミック'}${f.rounds>1?` ${k}/${f.rounds}`:''}</span>${mine?'<button class="btn" data-a="pass">パス</button>':''}`}
+      h=`${step}${dot(who)}<b>${match.net&&mine?'あなた':esc(pname(who))}の番</b><span>${f.what==='t'?'ブロック':'ギミック'}${f.rounds>1?` ${k}/${f.rounds}`:''}</span>${match.limit?'<span class="tm" id="tm"><i></i><b></b></span>':''}${mine?'<button class="btn" data-a="pass">パス</button>':''}`}
     else h=`${step}<b>${match.dropping?f.n+'球 落下中…':'ランダムに'+f.n+'球'}</b>${match.dropping?'':'<button class="btn y" data-a="drop">落とす!</button>'}`}
   if(el.innerHTML!==h){el.innerHTML=h;el.hidden=false;fit()}
+}
+// 手番が始まったときの演出(描画側のみ)。オンラインでは自分の番を大きく知らせる
+function turnFx(){
+  const who=curPlayer(),mine=match.net&&who===match.me,el=$('turnPop');
+  el.innerHTML=`<b class="dot" style="--c:${PC[who]}"></b>${mine?'あなたの番!':esc(pname(who))+'の番'}${match.limit?`<small>${TURN_SEC}秒</small>`:''}`;
+  el.style.setProperty('--c',PC[who]);el.className='turnPop'+(mine?' mine':'');void el.offsetWidth;el.classList.add('go');el.hidden=false;
+  SFX.play(mine||!match.net?'myturn':'turn');if(mine&&navigator.vibrate)try{navigator.vibrate(60)}catch(e){}
+}
+// 持ち時間:帯に残り秒と減っていくバーを出し、残り5秒からは赤く点滅して音で知らせる。0秒で自動的にパス
+function turnTimer(){
+  if(!inMatch()||!match.limit||FLOW[match.ph].k!=='place'||live)return;
+  const rem=match.limit-(performance.now()-match.tStart)/1000,who=curPlayer(),mine=!match.net||who===match.me;
+  const el=$('tm');if(el){const s=Math.max(0,Math.ceil(rem));el.querySelector('b').textContent=s;el.querySelector('i').style.width=Math.max(0,rem/match.limit*100)+'%';el.classList.toggle('hurry',rem<=5)}
+  const sec=Math.ceil(rem);if(rem<=5&&rem>0&&sec!==match.tickS){match.tickS=sec;if(mine)SFX.play('tick',{v:sec})}
+  const k=turnKey();
+  if(rem<=0&&mine&&match.toK!==k&&!match.wait){match.toK=k;cancelPend();ui.touchPrev=null;SFX.play('timeup');notice('時間切れ!パスします');act({k:'pass',by:who,tk:k})}
+  // 応答のない人(画面を閉じた・止まった)の番は、ホストが少し待ってから代わりにパスする
+  if(match.net&&window.NET.isHost&&!mine&&rem<=-12&&match.hostK!==k){match.hostK=k;window.NET.send({k:'pass',by:who,proxy:1,tk:k})}
 }
 function refreshUI(){
   const tb=t=>`<button class="tool${t===ui.tool?' on':''}${GIM[t]?' g':''}" data-t="${t}">${icon(t)}${t==='erase'?'消す':TET[t]?t:HEXT[t]?t:GIM[t].name}</button>`;
@@ -716,7 +737,7 @@ function exitMatchQuiet(){match=null;cancelPend();ui.tool=tetKinds()[2];drawFace
 $('home').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
   if(g==='lab'){showHome(null);if(match)exitMatch();if(isTet(ui.tool)&&!tetKinds().includes(ui.tool))ui.tool=tetKinds()[2];refreshUI();setStatus('ラボ:自由に置いて試せます')}else showHome(g)});
 $('hNSeg').onclick=e=>{const v=+e.target.dataset.v;if(v){homeN=v;on2('#hNSeg button',x=>+x===v)}};
-$('hOffStart').onclick=()=>{if(match)exitMatch();startMatch(homeN)};
+$('hOffStart').onclick=()=>{if(match)exitMatch();ui.offTimer=$('hTimer').checked;startMatch(homeN)};
 $('hCode').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,4)};
 $('hJoin').onclick=()=>{const name=$('hName').value.trim().slice(0,10),code=$('hCode').value.trim();
   if(!name){$('hMsg').textContent='表示名を入れてください';return}if(!/^\d{4}$/.test(code)){$('hMsg').textContent='部屋コードは4桁の数字です';return}
@@ -745,7 +766,7 @@ function cancelPend(){if(!ui.pend)return;ui.pend=null;vcache.key='';previewKey='
 function tryPlace(hc,hr){if(live){setStatus('玉が落ち終わるまで置けません',true);return}if(match&&!myTurn()){setStatus(match.wait?'送信中です':'相手の番です',true);return}const msg=checkAt(hc,hr);if(msg){setStatus('置けません:'+msg,true);return}
   const x=ui.hover?ui.hover.x:270;
   if(twoStep()&&!ui.pend){ui.pend={hc,hr};ui.touchPrev=null;vcache.key='';previewKey='';SFX.play('place',{x});setHint(ui.tool==='warp'?'ワープの出口を置く場所を選んでください':'トンネルの出口を、入口の真下で選んでください');refreshUI();return}
-  if(match){const cd=candidate(hc,hr);ui.pend=null;setHint('');ui.touchPrev=null;act({k:'place',by:ui.owner,p:[cd.kind,cd.rot,cd.c,cd.r,cd.st]});return}
+  if(match){const cd=candidate(hc,hr);ui.pend=null;setHint('');ui.touchPrev=null;act({k:'place',by:ui.owner,tk:turnKey(),p:[cd.kind,cd.rot,cd.c,cd.r,cd.st]});return}
   pushUndo();world.pieces.push(buildCand(world,hc,hr));ui.pend=null;setHint('');ui.touchPrev=null;changed();SFX.play('place',{x})}
 const placing=()=>!!((isTet(ui.tool)&&tetKinds().includes(ui.tool))||GIM[ui.tool])&&(!match||myTurn());
 function setTouchPrev(x,y){const[hc,hr]=gridOf(world).at(x,y);ui.touchPrev={hc,hr,x,y};}
@@ -783,7 +804,13 @@ function updatePreview(){
   if(!placing()||!q||q.y<GY0-20||q.y>GYB+20||live){if(previewObj){scene.remove(previewObj.g);previewObj=null;previewKey=''}return}
   const g=cellAt(q),msg=checkAt(g.hc,g.hr),key=[world.grid,ui.tool,ui.rot,ui.canV,g.hc,g.hr,ui.owner,!!msg].join(',');
   if(key===previewKey)return;previewKey=key;if(previewObj)scene.remove(previewObj.g);
-  const cd=candidate(g.hc,g.hr);previewObj=buildPiece(cd,world.grid,msg?'#ff3b3b':PC[ui.owner]);previewObj.g.position.z+=.05;scene.add(previewObj.g);
+  const cd=candidate(g.hc,g.hr);previewObj=buildPiece(cd,world.grid,msg?'#ff3b3b':PC[ui.owner]);previewObj.upd();previewObj.g.position.z+=.05;
+  // 大砲は撃つ向きを矢印で見せる
+  if(cd.kind==='cannon'){const[cx,cy]=gimCenter(cd,world.grid),d=R120[cd.st.a],e=[cx+d[0]*150,cy+d[1]*150],n=[-d[1],d[0]],h=18;
+    const ar=new THREE.Group(),gp=previewObj.g.position;ar.position.set(-gp.x,-gp.y,0);   // 線は盤面の座標で描くので、ギミックの置き位置のぶんを打ち消す
+    ar.add(thickLine([[cx+d[0]*34,cy+d[1]*34],e],0x1d2550,.9));
+    ar.add(thickLine([[e[0]-d[0]*h+n[0]*h*.7,e[1]-d[1]*h+n[1]*h*.7],e,[e[0]-d[0]*h-n[0]*h*.7,e[1]-d[1]*h-n[1]*h*.7]],0x1d2550,.9));previewObj.g.add(ar)}
+  scene.add(previewObj.g);
   if(!ui.touchPrev)setStatus(msg?msg:'ここに置けます',!!msg,true);
 }
 let hoverInfoT=0;
@@ -820,7 +847,7 @@ function frame(t){
   const dt=Math.min(.05,(t-last)/1000);last=t;
   if(live){live.acc=(live.acc||0)+(ui.speed||1);for(;live.acc>=1&&liveBusy();live.acc--){liveTick();consumeEvents(true);if(world.done.length)settleDone()}if(!liveBusy())endAll();else if(t>chipT){chipT=t+150;syncScores()}}
   if(ui.mode==='timing'){ui.swAcc+=dt*60;let moved=false;while(ui.swAcc>=ui.sweepT){ui.swAcc-=ui.sweepT;ui.swStep+=ui.swDir;if(ui.swStep>32){ui.swStep=31;ui.swDir=-1}else if(ui.swStep<0){ui.swStep=1;ui.swDir=1}moved=true}if(moved&&sheetOpen==='bulk')drawBulk()}
-  if(match)pumpActs();
+  if(match){pumpActs();turnTimer()}
   syncPieces();syncBalls();
   for(const p of world.pieces)if(p._f>0)p._f=Math.max(0,p._f-dt*5);
   const[st,dr]=curAim();launcher.position.set(X(30+15*st),Y(RAILY),0);const ar=launcher.userData.ar;ar.position.x=dr>0?1.9:-1.9;ar.rotation.z=dr>0?-Math.PI/2:Math.PI/2;
