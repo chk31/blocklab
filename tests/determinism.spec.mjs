@@ -125,3 +125,20 @@ test('ページがエラーなく表示され、スクロールが出ない', as
   expect(errors).toEqual([]);
   expect(sh).toBeLessThanOrEqual(ih);
 });
+
+test('メニューからラボ・オフライン対戦に入って置ける(描画のループが止まらない)', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const box = await page.locator('#view').boundingBox();
+  const cx = box.x + box.width / 2, cy = box.y + box.height * 0.3;
+  await page.click('[data-go=lab]');
+  await page.mouse.move(cx, cy); await page.waitForTimeout(200); await page.mouse.click(cx, cy);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.__lab.world.pieces.length)).toBe(1);
+  await page.evaluate(() => window.__lab.showHome('off'));
+  await page.click('#hOffStart');
+  await page.mouse.move(cx, cy); await page.waitForTimeout(200); await page.mouse.click(cx, cy);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.__lab.world.pieces.length)).toBe(1);
+  expect(errors).toEqual([]);
+});

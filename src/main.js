@@ -34,13 +34,13 @@ function allCells(g){const a=[];if(g===GRIDS.sq){for(let r=0;r<NR;r++)for(let c=
 const TET={I:[[0,0],[1,0],[2,0],[3,0]],O:[[0,0],[1,0],[0,1],[1,1]],T:[[0,0],[1,0],[2,0],[1,1]],S:[[1,0],[2,0],[0,1],[1,1]],Z:[[0,0],[1,0],[1,1],[2,1]],L:[[0,0],[0,1],[0,2],[1,2]],J:[[1,0],[1,1],[1,2],[0,2]]};
 const HEXT={棒:[[0,0],[1,0],[-1,0],[2,0]],ハチ:[[0,0],[1,0],[1,-1],[0,-1]],ピストル:[[0,0],[1,0],[1,-1],[-1,0]],プロペラ:[[0,0],[1,0],[0,-1],[-1,1]],カギ:[[0,0],[1,0],[0,-1],[2,0]],ナミ:[[0,0],[1,0],[0,-1],[2,-1]],クの字:[[0,0],[1,0],[0,-1],[1,1]]};
 const FLOWER=[[0,0],...HD];
-/* ギミック。sq/hex は置くマス(1つ目のかたまり)。two:2回クリックで置く(ワープの出口・トンネルの出口・大砲の向き) */
+/* ギミック。sq/hex は置くマス(1つ目のかたまり)。two:2回クリックで置く(ワープの出口・トンネルの出口)。aim:向きを回せる(大砲) */
 const GIM={
   bumper:{name:'バンパー',sq:[[0,0]],hex:[[0,0]],dirs:'none'},
   warp:{name:'ワープ',sq:[[0,0]],hex:[[0,0]],dirs:'none',two:1},
   gate:{name:'×3ゲート',sq:[[0,0],[1,0]],hex:[[0,0],[1,0]],dirs:'none'},
   tunnel:{name:'トンネル',sq:[[0,0],[1,0]],hex:[[0,0],[1,0]],dirs:'none',two:1},
-  cannon:{name:'大砲',sq:[[0,0],[1,0],[0,1],[1,1]],hex:FLOWER,dirs:'none',two:1}};
+  cannon:{name:'大砲',sq:[[0,0],[1,0],[0,1],[1,1]],hex:FLOWER,dirs:'aim'}};
 /* 大砲の向き:R120 の番号。上半分(0=右、60=左、90=真上、60〜119 と 0)だけに丸める */
 const canA=a=>{a=((a|0)%120+120)%120;return a===0||a>=60?a:a<30?0:60};
 const CAN_R={sq:20,hex:22},CAN_HOLD=12;
@@ -252,7 +252,7 @@ function decode(str){str=str.trim();if(!str.startsWith('B1.'))throw new Error('B
 
 /* ---------------- app state ---------------- */
 let world=newWorld(4,'sq');
-const ui={tool:'T',rot:0,owner:0,mode:'timing',sweepT:3,swStep:0,swDir:1,swAcc:0,pos:16,dir:1,guide:'none',speed:1,restore:false,hover:null,touchPrev:null,ghosts:[],ver:0,bulk:null,bulkRunning:false,rndN:12,tab:'t',rdN:10,rdGap:18,winTab:'match',drag:null,view:(()=>{try{return localStorage.getItem('tamatori-blocklab-view')==='flat'?'flat':'persp'}catch(e){return'persp'}})()};
+const ui={tool:'T',rot:0,canV:90,owner:0,mode:'timing',sweepT:3,swStep:0,swDir:1,swAcc:0,pos:16,dir:1,guide:'none',speed:.5,restore:false,hover:null,touchPrev:null,ghosts:[],ver:0,bulk:null,bulkRunning:false,rndN:12,tab:'t',rdN:10,rdGap:18,winTab:'match',drag:null,view:(()=>{try{return localStorage.getItem('tamatori-blocklab-view')==='flat'?'flat':'persp'}catch(e){return'persp'}})()};
 let undoS=[],redoS=[],live=null,vcache={key:'',msg:''};
 /* 試合の流れ:what は置くもの(t=ブロック/g=ギミック)、rounds は1人が置く数(1つ置くごとに次の人へ) */
 const FLOW=[{k:'place',what:'t',rounds:3},{k:'place',what:'g',rounds:1},{k:'drop',n:10},{k:'place',what:'g',rounds:1},{k:'place',what:'t',rounds:3},{k:'drop',n:15}];
@@ -522,7 +522,9 @@ function icon(t){
     cannon:`<circle cx="15" cy="22" r="10" fill="${c}" ${st}/><rect x="15" y="17" width="20" height="10" rx="4" fill="#1d2550"/><circle cx="15" cy="22" r="4" fill="#fff" ${st}/>`,
     erase:`<circle cx="18" cy="23" r="11" fill="#1d2550"/><path d="M25 15 Q29 8 34 9" stroke="#ff5f9e" stroke-width="3" fill="none"/><circle cx="34" cy="9" r="3.5" fill="#ffd23f" ${st}/>`}[t]||''}</svg>`;
 }
-function rotate(d){const n=GRIDS[world.grid].rotN;if(isTet(ui.tool))ui.rot=(ui.rot+d+n)%n;else return;previewKey='';refreshUI()}
+// 大砲の向き ui.canV は 60(真左)〜90(真上)〜120(真右)。1目盛り=3°、ボタンとキーは5目盛り(15°)ずつ
+function rotate(d,steps){const n=GRIDS[world.grid].rotN;if(isTet(ui.tool))ui.rot=(ui.rot+d+n)%n;
+  else if(GIM[ui.tool]&&GIM[ui.tool].dirs==='aim')ui.canV=Math.max(60,Math.min(120,ui.canV+d*(steps||5)));else return;previewKey='';refreshUI()}
 // 置けない理由などのエラーだけを短く表示する(通常の案内は出さない)
 function setHint(m){const el=$('hint');el.textContent=m;el.hidden=!m}
 let toastT=0;function setStatus(m,bad,soft){if(!bad||soft)return;SFX.play('bad');const el=$('status');el.textContent=m;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true},1800)}
@@ -599,7 +601,7 @@ function startDrop(){
   if(g===0){while(live.q.length&&live.q[0].t<=live.t){const z=live.q.shift();fireNow(z.s,z.d)}}
   if(ui.speed===0)runInstant();
 }
-function exitMatch(){if(live)return;if(match&&match.net)window.NET.leave();match=null;cancelPend();ui.tool='T';drawFace();changed()}
+function exitMatch(){if(live)return;if(match&&match.net)window.NET.leave();match=null;cancelPend();ui.tool=tetKinds()[2];drawFace();changed()}
 function renderBanner(){
   const el=$('banner');if(!match){if(!el.hidden){el.hidden=true;fit()}return}
   const dot=i=>`<b class="dot" style="--c:${PC[i]}"></b>`,step=`<span class="ph">${Math.min(match.ph+1,FLOW.length)}/${FLOW.length}</span>`;let h;
@@ -641,6 +643,10 @@ $('rdGapSeg').onclick=e=>{const v=e.target.dataset.v;if(v!=null){ui.rdGap=+v;ref
 $('rdOn').onchange=e=>{ui.rdOn=e.target.checked;refreshUI()};
 $('owners').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!match){ui.owner=+b.dataset.o;previewKey='';refreshUI()}});
 $('rotL').onclick=()=>rotate(-1);$('rotR').onclick=()=>rotate(1);
+// 大砲は回転ボタンを押し続けると3°ずつ細かく回る
+for(const[id,d]of[['rotL',-1],['rotR',1]]){let t1=0,t2=0;const stop=()=>{clearTimeout(t1);clearInterval(t2)};
+  $(id).addEventListener('pointerdown',()=>{stop();if(ui.tool!=='cannon')return;t1=setTimeout(()=>{t2=setInterval(()=>rotate(d,1),60)},380)});
+  for(const ev of['pointerup','pointerleave','pointercancel'])$(id).addEventListener(ev,stop)}
 $('modeSeg').onclick=e=>{const v=e.target.dataset.v;if(v){ui.mode=v;refreshUI();drawBulk()}};
 $('sweepSeg').onclick=e=>{const v=+e.target.dataset.v;if(v){ui.sweepT=v;refreshUI()}};
 $('dirSeg').onclick=e=>{const v=+e.target.dataset.v;if(v){ui.dir=v;refreshUI();drawBulk()}};
@@ -706,9 +712,9 @@ const netH={
   error(m){lobby=null;showHome('on');$('hMsg').textContent=m;$('hJoin').disabled=false},
   desync(){notice('⚠ 同期ずれを検出しました(結果が端末ごとに違います)')}
 };
-function exitMatchQuiet(){match=null;cancelPend();ui.tool='T';drawFace();changed()}
+function exitMatchQuiet(){match=null;cancelPend();ui.tool=tetKinds()[2];drawFace();changed()}
 $('home').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
-  if(g==='lab'){showHome(null);if(match)exitMatch();setStatus('ラボ:自由に置いて試せます')}else showHome(g)});
+  if(g==='lab'){showHome(null);if(match)exitMatch();if(isTet(ui.tool)&&!tetKinds().includes(ui.tool))ui.tool=tetKinds()[2];refreshUI();setStatus('ラボ:自由に置いて試せます')}else showHome(g)});
 $('hNSeg').onclick=e=>{const v=+e.target.dataset.v;if(v){homeN=v;on2('#hNSeg button',x=>+x===v)}};
 $('hOffStart').onclick=()=>{if(match)exitMatch();startMatch(homeN)};
 $('hCode').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,4)};
@@ -728,22 +734,20 @@ function pieceAt(q){if(q.y<GY0||q.y>GYB)return null;const[c,r]=gridOf(world).at(
 const twoStep=()=>!!(GIM[ui.tool]&&GIM[ui.tool].two);
 function tunK(hc,hr){const G=gridOf(world),a=G.center(ui.pend.hc,ui.pend.hr),b=G.center(hc,hr);return Math.round((b[1]-a[1])/(world.grid==='hex'?HH:CELL))}
 function buildCand(w,hc,hr){
-  if(twoStep()&&ui.pend){const a=ui.pend;return makePiece(w,ui.tool,0,a.hc,a.hr,ui.owner,ui.tool==='warp'?{bc:hc,br:hr}:ui.tool==='cannon'?{a:aimTo(hc,hr)}:{k:Math.max(0,tunK(hc,hr))})}
-  return makePiece(w,ui.tool,ui.rot,hc,hr,ui.owner);
+  if(twoStep()&&ui.pend){const a=ui.pend;return makePiece(w,ui.tool,0,a.hc,a.hr,ui.owner,ui.tool==='warp'?{bc:hc,br:hr}:{k:Math.max(0,tunK(hc,hr))})}
+  return makePiece(w,ui.tool,ui.rot,hc,hr,ui.owner,ui.tool==='cannon'?{a:ui.canV%120}:null);
 }
-/* 大砲の中心から選んだマスへの向き(描画側なので atan2 を使ってよい。結果は R120 の番号に丸めて渡す) */
-function aimTo(hc,hr){const G=gridOf(world),t=G.center(hc,hr),p=makePiece({nextId:-1,grid:world.grid},'cannon',0,ui.pend.hc,ui.pend.hr,0),c=gimCenter(p,world.grid),dx=t[0]-c[0],dy=t[1]-c[1];if(dx*dx+dy*dy<1)return 90;return canA(Math.round(Math.atan2(dy,dx)/(Math.PI/60)))}
 function candidate(hc,hr){return buildCand({nextId:-1,grid:world.grid},hc,hr)}
-function checkAt(hc,hr){const key=[ui.ver,ui.tool,ui.rot,hc,hr,ui.pend?ui.pend.hc+'/'+ui.pend.hr:''].join(',');if(vcache.key!==key){vcache.key=key;
-  let m='';if(twoStep()&&ui.pend){if(ui.tool==='warp'&&hc===ui.pend.hc&&hr===ui.pend.hr)m='入口とは別の場所を選んでください';else if(ui.tool==='tunnel'&&tunK(hc,hr)<2)m='出口は入口より2段以上下に置いてください';else if(ui.tool==='cannon'&&hc===ui.pend.hc&&hr===ui.pend.hr)m='大砲から離れた場所で向きを選んでください'}
+function checkAt(hc,hr){const key=[ui.ver,ui.tool,ui.rot,ui.canV,hc,hr,ui.pend?ui.pend.hc+'/'+ui.pend.hr:''].join(',');if(vcache.key!==key){vcache.key=key;
+  let m='';if(twoStep()&&ui.pend){if(ui.tool==='warp'&&hc===ui.pend.hc&&hr===ui.pend.hr)m='入口とは別の場所を選んでください';else if(ui.tool==='tunnel'&&tunK(hc,hr)<2)m='出口は入口より2段以上下に置いてください'}
   vcache.msg=m||validate(world,candidate(hc,hr))}return vcache.msg}
 function cancelPend(){if(!ui.pend)return;ui.pend=null;vcache.key='';previewKey='';setHint('')}
 function tryPlace(hc,hr){if(live){setStatus('玉が落ち終わるまで置けません',true);return}if(match&&!myTurn()){setStatus(match.wait?'送信中です':'相手の番です',true);return}const msg=checkAt(hc,hr);if(msg){setStatus('置けません:'+msg,true);return}
   const x=ui.hover?ui.hover.x:270;
-  if(twoStep()&&!ui.pend){ui.pend={hc,hr};ui.touchPrev=null;vcache.key='';previewKey='';SFX.play('place',{x});setHint(ui.tool==='warp'?'ワープの出口を置く場所を選んでください':ui.tool==='cannon'?'大砲を向ける先を選んでください(上半分)':'トンネルの出口を、入口の真下で選んでください');refreshUI();return}
+  if(twoStep()&&!ui.pend){ui.pend={hc,hr};ui.touchPrev=null;vcache.key='';previewKey='';SFX.play('place',{x});setHint(ui.tool==='warp'?'ワープの出口を置く場所を選んでください':'トンネルの出口を、入口の真下で選んでください');refreshUI();return}
   if(match){const cd=candidate(hc,hr);ui.pend=null;setHint('');ui.touchPrev=null;act({k:'place',by:ui.owner,p:[cd.kind,cd.rot,cd.c,cd.r,cd.st]});return}
   pushUndo();world.pieces.push(buildCand(world,hc,hr));ui.pend=null;setHint('');ui.touchPrev=null;changed();SFX.play('place',{x})}
-const placing=()=>!!(isTet(ui.tool)||GIM[ui.tool])&&(!match||myTurn());
+const placing=()=>!!((isTet(ui.tool)&&tetKinds().includes(ui.tool))||GIM[ui.tool])&&(!match||myTurn());
 function setTouchPrev(x,y){const[hc,hr]=gridOf(world).at(x,y);ui.touchPrev={hc,hr,x,y};}
 renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||!placing()||live)return;const q=toBoard(e);if(!q)return;
   ui.drag={sx:q.x,sy:q.y,bx:ui.touchPrev?ui.touchPrev.x:q.x,by:ui.touchPrev?ui.touchPrev.y:q.y,moved:false,had:!!ui.touchPrev};
@@ -761,7 +765,10 @@ renderer.domElement.addEventListener('pointerup',e=>{const q=toBoard(e);if(!q)re
   const d=ui.drag;ui.drag=null;if(d&&d.moved)return;
   if(d&&d.had){setTouchPrev(q.x,q.y)}
   refreshUI();const tp=ui.touchPrev;const m=checkAt(tp.hc,tp.hr);setStatus(m?'置けません:'+m:'ドラッグで位置調整、「ここに置く」で確定',!!m)});
-renderer.domElement.addEventListener('wheel',e=>{if(!placing())return;e.preventDefault();rotate(Math.sign(e.deltaY))},{passive:false});
+let wheelAcc=0;
+renderer.domElement.addEventListener('wheel',e=>{if(!placing())return;e.preventDefault();
+  if(ui.tool==='cannon'){wheelAcc+=e.deltaY;while(Math.abs(wheelAcc)>=25){const d=Math.sign(wheelAcc);wheelAcc-=d*25;rotate(d,1)}return}   // 大砲はホイール1目盛り(約100)で12°
+  rotate(Math.sign(e.deltaY))},{passive:false});
 addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;const k=e.key;
   if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?$('redo'):$('undo')).onclick();return}
   if(k==='r'||k==='R')rotate(1);else if(k==='e'||k==='E')rotate(-1);
@@ -774,7 +781,7 @@ addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;cons
 function updatePreview(){
   const q=ui.touchPrev?{x:ui.touchPrev.x,y:ui.touchPrev.y}:ui.hover;
   if(!placing()||!q||q.y<GY0-20||q.y>GYB+20||live){if(previewObj){scene.remove(previewObj.g);previewObj=null;previewKey=''}return}
-  const g=cellAt(q),msg=checkAt(g.hc,g.hr),key=[world.grid,ui.tool,ui.rot,g.hc,g.hr,ui.owner,!!msg].join(',');
+  const g=cellAt(q),msg=checkAt(g.hc,g.hr),key=[world.grid,ui.tool,ui.rot,ui.canV,g.hc,g.hr,ui.owner,!!msg].join(',');
   if(key===previewKey)return;previewKey=key;if(previewObj)scene.remove(previewObj.g);
   const cd=candidate(g.hc,g.hr);previewObj=buildPiece(cd,world.grid,msg?'#ff3b3b':PC[ui.owner]);previewObj.g.position.z+=.05;scene.add(previewObj.g);
   if(!ui.touchPrev)setStatus(msg?msg:'ここに置けます',!!msg,true);
@@ -809,19 +816,20 @@ new ResizeObserver(fit).observe(view);new ResizeObserver(fit).observe($('bottom'
 /* main loop */
 let last=performance.now(),chipT=0;
 function frame(t){
+  requestAnimationFrame(frame);   // 先に次を予約し、途中で例外が出ても描画が止まらないようにする
   const dt=Math.min(.05,(t-last)/1000);last=t;
-  if(live){const n=ui.speed||1;for(let k=0;k<n&&liveBusy();k++){liveTick();consumeEvents(true);if(world.done.length)settleDone()}if(!liveBusy())endAll();else if(t>chipT){chipT=t+150;syncScores()}}
+  if(live){live.acc=(live.acc||0)+(ui.speed||1);for(;live.acc>=1&&liveBusy();live.acc--){liveTick();consumeEvents(true);if(world.done.length)settleDone()}if(!liveBusy())endAll();else if(t>chipT){chipT=t+150;syncScores()}}
   if(ui.mode==='timing'){ui.swAcc+=dt*60;let moved=false;while(ui.swAcc>=ui.sweepT){ui.swAcc-=ui.sweepT;ui.swStep+=ui.swDir;if(ui.swStep>32){ui.swStep=31;ui.swDir=-1}else if(ui.swStep<0){ui.swStep=1;ui.swDir=1}moved=true}if(moved&&sheetOpen==='bulk')drawBulk()}
   if(match)pumpActs();
   syncPieces();syncBalls();
   for(const p of world.pieces)if(p._f>0)p._f=Math.max(0,p._f-dt*5);
   const[st,dr]=curAim();launcher.position.set(X(30+15*st),Y(RAILY),0);const ar=launcher.userData.ar;ar.position.x=dr>0?1.9:-1.9;ar.rotation.z=dr>0?-Math.PI/2:Math.PI/2;
   updatePreview();hoverInfo();showGuide();runFx(dt);
-  renderer.render(scene,camera);requestAnimationFrame(frame);
+  renderer.render(scene,camera);
 }
 function start(d){
   if(d&&d.code){try{const r=decode(d.code);world=r.w;if(r.rs)Object.assign(RS,r.rs)}catch(e){world=sampleBoard(4,'sq')}}else world=newWorld(2,'hex');
-  buildDividers();drawFace();setView(ui.view);if(!(d&&d.code))showHome('top');refreshUI();drawBulk();
+  if(!tetKinds().includes(ui.tool))ui.tool=tetKinds()[2];buildDividers();drawFace();setView(ui.view);if(!(d&&d.code))showHome('top');refreshUI();drawBulk();
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{drawFace();drawBulk()});
   requestAnimationFrame(frame);
 }
