@@ -92,12 +92,15 @@
 
   // 各色のゴールで和音の高さを少し変える(赤・青・黄・緑)
   const GOAL_ROOT = [523.25, 587.33, 659.25, 698.46];
+  const CHAIN_UP = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
   const SOUNDS = {
-    goal(t, o, { p = 0, big }) { // 倍率つきの玉はもう一段上まで駆け上がる
-      const r = GOAL_ROOT[p % 4], steps = big ? [1, 1.25, 1.5, 2, 2.5, 3] : [1, 1.25, 1.5, 2];
+    goal(t, o, { p = 0, big, chain = 1 }) { // 倍率つきの玉はもう一段上まで駆け上がる。続けて入ると(連鎖)五音音階で一段ずつ高くなる
+      const r = GOAL_ROOT[p % 4] * Math.pow(2, CHAIN_UP[Math.min(chain, CHAIN_UP.length) - 1] / 12), steps = big ? [1, 1.25, 1.5, 2, 2.5, 3] : [1, 1.25, 1.5, 2];
       steps.forEach((m, i) => tone(o, t + i * 0.045, { type: 'triangle', f0: r * m, dur: 0.38 - i * 0.03, vol: 0.28 }));
       tone(o, t, { type: 'square', f0: r * 2, dur: 0.06, vol: 0.06 });
       noise(o, t, { dur: 0.08, vol: 0.12, type: 'highpass', f: 5000 });
+      tone(o, t, { f0: big ? 110 : 150, f1: 55, dur: big ? 0.22 : 0.12, vol: big ? 0.5 : 0.3 }); // ドスッ(低い当たり)
+      if (chain >= 3) [3, 4, 5].forEach((m, i) => tone(o, t + 0.12 + i * 0.04, { type: 'sine', f0: r * m, dur: 0.18, vol: 0.09 })); // キラキラ
     },
     bumper(t, o) { // ボイン:音程が跳ね上がる
       tone(o, t, { type: 'square', f0: 180, f1: 620, dur: 0.12, vol: 0.12 });

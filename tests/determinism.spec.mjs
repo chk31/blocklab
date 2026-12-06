@@ -335,3 +335,21 @@ test('CPU:自分の番に自動で置き、人は CPU の番に操作できな�
   expect(r.done).toBe(true);
   expect(r.placed).toBeGreaterThan(0);
 });
+
+test('ゴールの演出:止めても落下全体の長さはほぼ同じ。数字と積み上がりは得点に追いつく', async ({ page }) => {
+  const run = (on) => page.evaluate(async (on) => {
+    const L = window.__lab; L.showHome(null); L.setJuice(on);
+    L.world = L.newWorld(2, 'sq'); L.changed(); L.ui.speed = 1; L.ui.mode = 'pick';
+    const t0 = performance.now();
+    for (let i = 0; i < 8; i++) { L.ui.pos = 2 + i * 4; L.ui.dir = i % 2 ? 1 : -1; L.shoot(); }
+    while (L.world.balls.length) await new Promise((r) => setTimeout(r, 10));
+    const sec = (performance.now() - t0) / 1000;
+    await new Promise((r) => setTimeout(r, 800));
+    return { sec, tally: L.world.tally.slice(0, 2), goals: L.goals, hash: L.hashOf(L.world) };
+  }, on);
+  const off = await run(false), on = await run(true);
+  expect(on.hash).toBe(off.hash);                                   // 結果は変わらない
+  expect(Math.abs(on.sec - off.sec)).toBeLessThan(0.6);              // 止めた分は取り返す
+  for (const [o, shown, pile, cap] of on.goals) { expect(shown).toBe(on.tally[o]); expect(pile).toBe(Math.min(cap, shown)); }
+  await page.evaluate(() => window.__lab.setJuice(true));
+});
