@@ -9,7 +9,7 @@
   let ctx = null, master = null, noiseBuf = null;
   const last = {}, voices = {};
   // 種類ごとの最短間隔(秒)と同時発音数
-  const LIMIT = { goal: [0.05, 4], bumper: [0.04, 3], boom: [0.06, 3], break: [0.05, 3], hit: [0.025, 4], shoot: [0.03, 3], place: [0.05, 2], erase: [0.05, 2], bad: [0.25, 1], vanish: [0.1, 2], warp: [0.04, 3], gate: [0.04, 3], tunIn: [0.05, 2], tunOut: [0.05, 2], canIn: [0.05, 2], canFire: [0.06, 2], win: [1, 1], myturn: [0.5, 1], turn: [0.3, 1], tick: [0.3, 1], timeup: [0.5, 1] };
+  const LIMIT = { goal: [0.05, 4], bumper: [0.04, 3], boom: [0.06, 3], break: [0.05, 3], hit: [0.025, 4], shoot: [0.03, 3], place: [0.05, 2], erase: [0.05, 2], bad: [0.25, 1], vanish: [0.1, 2], warp: [0.04, 3], gate: [0.04, 3], tunIn: [0.05, 2], tunOut: [0.05, 2], canIn: [0.05, 2], canFire: [0.06, 2], win: [1, 1], myturn: [0.5, 1], turn: [0.3, 1], tick: [0.3, 1], timeup: [0.5, 1], stamp: [0.08, 3] };
 
   function init() {
     if (ctx) return ctx;
@@ -163,6 +163,7 @@
     turn(t, o) { tone(o, t, { type: 'triangle', f0: 520, f1: 700, dur: 0.12, vol: 0.16 }); }, // ほかの人の番:ポン
     tick(t, o, { v = 0 }) { tone(o, t, { type: 'square', f0: v <= 3 ? 1200 : 900, dur: 0.05, vol: 0.12 }); }, // 残り数秒:ピッ
     timeup(t, o) { [523.25, 392, 261.63].forEach((f, i) => tone(o, t + i * 0.1, { type: 'square', f0: f, dur: 0.12, vol: 0.14 })); }, // 時間切れ
+    stamp(t, o) { tone(o, t, { type: 'sine', f0: 400, f1: 900, dur: 0.09, vol: 0.2 }); tone(o, t + 0.07, { type: 'sine', f0: 1200, dur: 0.06, vol: 0.12 }); }, // ポコッ
     win(t, o) { // 試合終了のファンファーレ
       [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, i) => tone(o, t + i * 0.11, { type: 'triangle', f0: f, dur: i === 5 ? 0.7 : 0.16, vol: 0.26 }));
     },

@@ -11,7 +11,7 @@ UIの文言・コメント・ドキュメントは日本語。
 | `index.html` | 画面の骨組み(HUD、メニューウィンドウ、下部の操作列とブロック一覧) |
 | `src/style.css` | 見た目。色はCSS変数(`--ink` `--yellow` など)で管理 |
 | `src/sound.js` | 効果音(WebAudio で合成。描画側と同じ扱いで、シミュレーションには触れない) |
-| `src/net.js` | オンライン対戦の通信(PeerJS + WebRTC、TURN は metered.ca)。部屋・ロビー・行動の中継・生存確認。シミュレーションには触れない |
+| `src/net.js` | オンライン対戦の通信(PeerJS + WebRTC、TURN は metered.ca)。部屋・ロビー・行動の中継・カーソルとスタンプの中継・生存確認。シミュレーションには触れない |
 | `src/tables.js` | 角度の定数表 `D16` `R120` `A25`(後述の決定論のため、計算せず直書き) |
 | `src/main.js` | 本体。シミュレーション・three.js描画・UIが1ファイルに同居(リファクタ候補) |
 | `tests/` | Playwright による決定論の回帰テスト。`golden.json` が基準値。`online.spec.mjs` は `peer-server.cjs`(ローカルのシグナリングサーバー)を使うオンライン対戦のテスト |
@@ -29,7 +29,7 @@ UIの文言・コメント・ドキュメントは日本語。
 7. hash & codes(`hashOf` FNV-1a、盤面コード `B1.` + Base64URL の `encode`/`decode`)
 8. three.js 描画(トゥーンシェーディング、外側に法線押し出しの輪郭線、見上げ/正面の2つのカメラ)
 9. UI(`refreshUI`、メニューウィンドウ `openSheet`、タッチのドラッグ配置、2回クリックで置くワープ/トンネルの `ui.pend`)
-10. 試合(`FLOW` 6段階の定義、順番 `phaseOrder`、ブロックの山 `refillBag`/`offer`、行動 `act` → `applyAct`、上部の帯 `renderBanner`)とメインメニュー・オンライン(`showHome`、`netH` が `NET` からの通知を受ける)
+10. 試合(`FLOW` 6段階の定義、順番 `phaseOrder`、ブロックの山 `refillBag`/`offer`、行動 `act` → `applyAct`、上部の帯 `renderBanner`、勝者のカード `winFx`、絵文字スタンプ `showStamp`/`placeStamp`)とメインメニュー・オンライン(`showHome`、`netH` が `NET` からの通知を受ける)
 11. main loop(`frame`)
 
 デバッグ・テスト用に `window.__lab` からシミュレーション関数を触れる。テストが依存しているので消さないこと。

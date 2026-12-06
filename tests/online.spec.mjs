@@ -58,6 +58,17 @@ test('2人で部屋に入り、1試合の結果が両方で一致する', async 
   expect(res[0].done).toBe(true);
   expect(res[0].n).toBeGreaterThan(4);
   expect(res[1]).toEqual(res[0]);
+  // 勝者の演出:両方に結果のカードが出る。1人だけ勝ったなら片方が「あなたの勝ち!」
+  const titles = await Promise.all([A, B].map(async (p) => { await expect(p.locator('#winPop')).toBeVisible(); return p.locator('#winPop .wtitle').textContent(); }));
+  if (res[0].tally[0] !== res[0].tally[1]) expect(titles.filter((t) => t === 'あなたの勝ち!').length).toBe(1);
+  else expect(titles).toEqual(['引き分け!', '引き分け!']);
+  for (const p of [A, B]) await p.click('#winOk');
+  // スタンプ:ゲストが盤面に貼るとホストにも出る
+  await B.click('#stampB'); await B.click('#stampPal button:first-child');
+  const bb = await B.locator('canvas').first().boundingBox();
+  await B.mouse.click(bb.x + bb.width / 2, bb.y + bb.height * 0.45);
+  await expect.poll(() => B.evaluate(() => window.__lab.stamps)).toBe(1);
+  await expect.poll(() => A.evaluate(() => window.__lab.stamps)).toBe(1);
   // もう一度:ホストが押すと同じ2人で次の試合が始まる
   await A.click('#banner [data-a=again]');
   await B.waitForFunction(() => window.__lab.match && !window.__lab.match.done && window.__lab.match.ph === 0, null, { timeout: 15000 });

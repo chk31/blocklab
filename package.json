@@ -1,6 +1,6 @@
 {
   "name": "blocklab",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "玉取りパチンコ ブロックラボ(検証用サイト)",
   "type": "module",

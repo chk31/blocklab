@@ -142,3 +142,26 @@ test('メニューからラボ・オフライン対戦に入って置ける(描�
   expect(await page.evaluate(() => window.__lab.world.pieces.length)).toBe(1);
   expect(errors).toEqual([]);
 });
+
+test('ギミックも回せる:×3ゲートとトンネルは向きで形が変わる(正方形・六角形)', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const L = window.__lab, out = {};
+    for (const g of ['sq', 'hex']) {
+      const w = { nextId: -1, grid: g };
+      out[g] = [0, 1].map((rot) => L.makePiece(w, 'gate', rot, 6, 10, 0).fp.map((c) => c.join(',')).join(' '));
+      out[g + 't'] = L.makePiece(w, 'tunnel', 1, 6, 6, 0, { k: 4 }).fp.length;
+      // 縦にしたトンネルに玉を落とすと、出口から出てゴールまで届く
+      const ww = L.newWorld(2, g), tp = L.makePiece(ww, 'tunnel', 1, 6, 4, 0, { k: 4 }); ww.pieces.push(tp);
+      const [ex] = L.GRIDS[g].center(tp.fp[0][0], tp.fp[0][1]); L.addBall(ww, ex, 40, 0, 0);
+      const ev = new Set(); let n = 0, outY = 0;
+      while (ww.balls.length && n < 3000) { L.tick(ww); n++; for (const e of ww.ev) { ev.add(e.t); if (e.t === 'tunOut') outY = e.y; } ww.ev.length = 0; }
+      const [, ey] = L.GRIDS[g].center(tp.fp[2][0], tp.fp[2][1]);
+      out[g + 'v'] = [ev.has('tunIn') && ev.has('tunOut'), Math.abs(outY - ey) < 2, ww.tally[0] + ww.tally[1]];
+    }
+    return out;
+  });
+  expect(r.sq).toEqual(['6,10 7,10', '6,10 6,11']);
+  expect(r.sqv).toEqual([true, true, 1]); expect(r.hexv).toEqual([true, true, 1]);
+  expect(r.hex).toEqual(['6,10 7,10', '6,10 6,11']);
+  expect(r.sqt).toBe(4); expect(r.hext).toBe(4);
+});
