@@ -16,11 +16,12 @@ const goalW=N=>(W*RS.flare-2*SG())/N;           // 色のゴール1つの幅
 const goalX=(N,i)=>-EXW()+SG()+i*goalW(N);      // i 番目のゴールの左端
 const PC=['#ff4d6d','#3b8bff','#ffc21a','#22c47a'],PN=['赤','青','黄','緑'];
 // バージョン表記。公開版は読み込みURLの ?v=コミットID も並べて出す
-const VERSION='0.8.0',BUILD=((document.currentScript&&/[?&]v=(\w+)/.exec(document.currentScript.src))||[])[1]||'dev';
+const VERSION='0.8.1',BUILD=((document.currentScript&&/[?&]v=(\w+)/.exec(document.currentScript.src))||[])[1]||'dev';
 const STAMPS=['👍','😂','😮','😱','🔥','👏','🙏','💥','😭','🎉']; // 待ち時間に貼れる絵文字
 
 /* ---------------- grids ---------------- */
-const CELL=30,NC=18,NR=19,HR=17,HH=HR*SQ3;
+// 正方形は 30px×18列で横幅ちょうど。六角形は奇数の21列で横幅ちょうどにして、中央の列(q=10)を軸に左右対称にする(外接半径 540/32)
+const CELL=30,NC=18,NR=19,HR=W/32,HH=HR*SQ3;
 const HD=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
 const GRIDS={
   sq:{rotN:4,rotDeg:90,

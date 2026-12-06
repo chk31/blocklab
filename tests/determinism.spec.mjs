@@ -202,3 +202,16 @@ test('発射した玉が画面に描かれる', async ({ page }) => {
   await page.evaluate(() => { window.__lab.ui.speed = 0.5; window.__lab.shoot(); });
   await expect.poll(() => page.evaluate(() => window.__lab.ballObjs)).toBeGreaterThan(0);
 });
+
+test('盤面のグリッドは左右対称(正方形・六角形)', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const out = {};
+    for (const g of ['sq', 'hex']) {
+      const G = window.__lab.GRIDS[g], pts = [];
+      for (let c = -5; c < 40; c++) for (let rr = -30; rr < 40; rr++) if (G.ok(c, rr)) pts.push(G.center(c, rr));
+      out[g] = pts.filter(([x, y]) => !pts.some(([a, b]) => Math.abs(a - (540 - x)) < 0.5 && Math.abs(b - y) < 0.5)).length;
+    }
+    return out;
+  });
+  expect(r).toEqual({ sq: 0, hex: 0 });
+});
