@@ -990,6 +990,6 @@ function start(d){
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{drawFace();drawBulk()});
   requestAnimationFrame(frame);
 }
-window.__lab={get world(){return world},set world(v){world=v},get match(){return match},get stamps(){return stamps.length},get ballObjs(){return ballObjs.size},dropN,hashOf,runShot,tick,addBall,cloneWorld,validate,sampleBoard,randomInto,newWorld,makePiece,ui,RS,shoot,GRIDS,gridChanged,changed,tryPlace,startMatch,matchPass,matchDrop,pickTool,FLOW,applyAct,offer:()=>offer(),curPlayer:()=>curPlayer(),showHome:x=>showHome(x)};
+window.__lab={get world(){return world},set world(v){world=v},get match(){return match},get stamps(){return stamps.length},get ballObjs(){return ballObjs.size},proj(x,y,z){const v=new THREE.Vector3(X(x),Y(y),z||0).project(camera),r=renderer.domElement.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},setView,dropN,hashOf,runShot,tick,addBall,cloneWorld,validate,sampleBoard,randomInto,newWorld,makePiece,ui,RS,shoot,GRIDS,gridChanged,changed,tryPlace,startMatch,matchPass,matchDrop,pickTool,FLOW,applyAct,offer:()=>offer(),curPlayer:()=>curPlayer(),showHome:x=>showHome(x)};
 start({});
 }

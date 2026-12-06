@@ -16,6 +16,7 @@ UIの文言・コメント・ドキュメントは日本語。
 | `src/main.js` | 本体。シミュレーション・three.js描画・UIが1ファイルに同居(リファクタ候補) |
 | `tests/` | Playwright による決定論の回帰テスト。`golden.json` が基準値。`online.spec.mjs` は `peer-server.cjs`(ローカルのシグナリングサーバー)を使うオンライン対戦のテスト |
 | `docs/SPEC.md` | 現在の仕様 |
+| `docs/ITEMS.md` / `docs/items.png` | ブロックとギミックの仕様と早見表の画像 |
 | `docs/BACKLOG.md` | 試遊のフィードバックと改善案 |
 | `.github/workflows/` | Pages への自動公開(main への push)とPRテスト |
 
