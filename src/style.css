@@ -200,3 +200,9 @@ input[type=text]{font:inherit;font-size:16px;border:3px solid var(--ink);border-
 .rank .rk{width:2.6em;text-align:left;font-size:13px;color:var(--mute)}.rank li.w .rk{color:var(--ink)}
 .rank .nm{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rank .pt{font-size:20px;font-variant-numeric:tabular-nums}
+/* 落とす玉の数・バージョン */
+.balls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:800;font-size:13px;color:var(--mute)}
+.balls>span{flex-basis:100%}
+.balls label{display:flex;align-items:center;gap:6px;flex:1}
+.balls select{flex:1;font:inherit;font-size:16px;font-weight:800;color:var(--ink);border:3px solid var(--ink);border-radius:12px;padding:6px 8px;background:var(--well)}
+.ver{margin:0;text-align:center;font-size:12px;font-weight:800;color:var(--mute)}

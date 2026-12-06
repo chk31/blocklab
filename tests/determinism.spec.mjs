@@ -165,3 +165,34 @@ test('ギミックも回せる:×3ゲートとトンネルは向きで形が変�
   expect(r.hex).toEqual(['6,10 7,10', '6,10 6,11']);
   expect(r.sqt).toBe(4); expect(r.hext).toBe(4);
 });
+
+test('左右の端のやり直しゴール:入った玉はランダムな位置から打ち直し、結果は毎回同じ。幅0で無効', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const L = window.__lab;
+    const run = () => {
+      const w = L.newWorld(2, 'sq'); const b = L.addBall(w, 20, 700, -50, 200); w.shot = b.id; w.res = null;
+      const ev = []; let n = 0;
+      while (w.balls.length && n < 5000) { L.tick(w); n++; for (const e of w.ev) if (e.t === 'refire' || e.t === 'goal') ev.push(e.t + ':' + Math.round(e.nx || e.x)); w.ev.length = 0; }
+      return { ev: ev.join(','), res: w.res, hash: L.hashOf(w) };
+    };
+    const a = run(), b = run();
+    L.RS.sideG = 0; const off = run(); L.RS.sideG = 0.125;
+    return { a, same: JSON.stringify(a) === JSON.stringify(b), off };
+  });
+  expect(r.a.ev.startsWith('refire:')).toBe(true);
+  expect(r.a.res).toMatch(/^g[01]$|^side$/);
+  expect(r.same).toBe(true);
+  expect(r.off.ev).toBe('goal:' + r.off.ev.split(':')[1]);
+  expect(r.off.res).toBe('g0');
+});
+
+test('試合:落とす玉の数は開始時の設定に従う', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const L = window.__lab; L.showHome(null);
+    L.startMatch(2, { N: 2, grid: 'hex', seed: 3, wseed: 3, gap: 30, timer: 0, gb: 0, balls: [3, 7] });
+    const a = [L.dropN(2), L.dropN(5)];
+    L.startMatch(2, { N: 2, grid: 'hex', seed: 3, wseed: 3, gap: 30, timer: 0, gb: 0 });
+    return [...a, L.dropN(2), L.dropN(5)];
+  });
+  expect(r).toEqual([3, 7, 10, 15]);
+});

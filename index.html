@@ -31,6 +31,7 @@
           </ol>
           <p class="note">先手は試合ごとにランダム。後半(4〜5)は順番が逆になります。</p>
           <div class="row" style="margin-top:10px"><button class="btn y grow" id="mHome">メインメニューへ</button></div>
+          <p class="ver" id="verM"></p>
         </div>
         <div data-s="shoot" hidden>
           <div class="sub" style="margin-top:0">発射のしかた</div>
@@ -108,11 +109,13 @@
           <button class="btn y big wide" data-go="off">オフライン対戦</button>
           <button class="btn b big wide" data-go="on">オンライン対戦</button>
           <button class="btn big wide" data-go="lab">ラボ</button>
+          <p class="ver" id="verT"></p>
         </div>
         <div data-h="off" hidden>
           <div class="sub">人数(1台で交代して遊ぶ)</div>
           <div class="seg" id="hNSeg"><button data-v="2">2人</button><button data-v="3">3人</button><button data-v="4">4人</button></div>
           <label class="sw"><input type="checkbox" id="hTimer" checked><i></i>持ち時間 1手30秒</label>
+          <div class="balls"><span>落とす玉の数</span><label>1回目<select id="hB1"></select></label><label>2回目<select id="hB2"></select></label></div>
           <button class="btn y big wide" id="hOffStart">はじめる</button>
           <button class="btn wide" data-go="top">もどる</button>
         </div>
@@ -127,6 +130,7 @@
         <div data-h="lobby" hidden>
           <div class="lobbyHead"><span>部屋 <b id="lCode"></b></span><span id="lCount"></span></div>
           <ul class="plist" id="lList"></ul>
+          <div id="lBalls"><div class="balls"><span>落とす玉の数</span><label>1回目<select id="lB1"></select></label><label>2回目<select id="lB2"></select></label></div></div>
           <button class="btn y big wide" id="lStart">開始する</button>
           <p class="note" id="lMsg"></p>
           <button class="btn wide" id="lLeave">抜ける</button>

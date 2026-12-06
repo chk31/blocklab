@@ -51,8 +51,8 @@
   function bcast(m) { players.forEach(p => { if (p.conn && p.on) send(p.conn, m) }) }
   function hostAct(from, a) {
     if (!a || typeof a !== 'object') return;
-    // 置く・パスは送ってきた人の行動として扱う(なりすまし防止)。ホストが抜けた人の代わりにパスするときだけ proxy を付ける
-    if (a.k !== 'drop' && !(from === 0 && a.proxy)) a.by = from;
+    // 行動は送ってきた人のものとして扱う(なりすまし防止。落とすのはホストだけなので by で判定する)。ホストが抜けた人の代わりにパスするときだけ proxy を付ける
+    if (!(from === 0 && a.proxy)) a.by = from;
     const m = { t: 'act', a };
     bcast(m); H.act(a);
   }

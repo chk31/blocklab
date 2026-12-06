@@ -22,7 +22,12 @@ async function open(browser, name) {
 const step = (p) => p.evaluate(() => {
   const L = window.__lab, m = L.match; if (!m) return 'none'; if (m.done) return 'done'; if (m.wait) return 'wait';
   const f = L.FLOW[m.ph];
-  if (f.k === 'drop') { if (m.me === 0 && !m.dropping) L.matchDrop(); return 'drop'; }
+  if (f.k === 'drop') {
+    if (m.me === 0) { if (!m.dropping) L.matchDrop(); return 'drop'; }
+    // ゲストは落とせない(押しても何も起きない)
+    if (!m.dropping) { L.matchDrop(); return m.wait || !document.getElementById('banner').textContent.includes('ホストが落とします') ? 'gbad' : 'drop'; }
+    return 'drop';
+  }
   if (L.curPlayer() !== m.me) return 'other';
   const kind = f.what === 't' ? L.offer()[0] : 'bumper'; L.pickTool(kind);
   const w = L.world, G = L.GRIDS[w.grid];
@@ -51,6 +56,7 @@ test('2人で部屋に入り、1試合の結果が両方で一致する', async 
   const t0 = Date.now();
   while (Date.now() - t0 < 150_000) {
     const r = await Promise.all([A, B].map(step));
+    expect(r).not.toContain('gbad');
     if (r.every((x) => x === 'done')) break;
     await A.waitForTimeout(50);
   }
