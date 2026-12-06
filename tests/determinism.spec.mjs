@@ -196,3 +196,9 @@ test('試合:落とす玉の数は開始時の設定に従う', async ({ page })
   });
   expect(r).toEqual([3, 7, 10, 15]);
 });
+
+test('発射した玉が画面に描かれる', async ({ page }) => {
+  await page.click('[data-go=lab]');
+  await page.evaluate(() => { window.__lab.ui.speed = 0.5; window.__lab.shoot(); });
+  await expect.poll(() => page.evaluate(() => window.__lab.ballObjs)).toBeGreaterThan(0);
+});
