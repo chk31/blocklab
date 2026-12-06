@@ -16,7 +16,7 @@ const goalW=N=>(W*RS.flare-2*SG())/N;           // 色のゴール1つの幅
 const goalX=(N,i)=>-EXW()+SG()+i*goalW(N);      // i 番目のゴールの左端
 const PC=['#ff4d6d','#3b8bff','#ffc21a','#22c47a'],PN=['赤','青','黄','緑'];
 // バージョン表記。公開版は読み込みURLの ?v=コミットID も並べて出す
-const VERSION='0.10.0',BUILD=((document.currentScript&&/[?&]v=(\w+)/.exec(document.currentScript.src))||[])[1]||'dev';
+const VERSION='0.11.0',BUILD=((document.currentScript&&/[?&]v=(\w+)/.exec(document.currentScript.src))||[])[1]||'dev';
 const STAMPS=['👍','😂','😮','😱','🔥','👏','🙏','💥','😭','🎉']; // 待ち時間に貼れる絵文字
 
 /* ---------------- grids ---------------- */
@@ -52,10 +52,10 @@ const GIM={
   warp:{name:'ワープ',sq:[[0,0]],hex:[[0,0]],dirs:'none',two:1},
   gate:{name:'×3ゲート',sq:[[0,0],[1,0]],hex:[[0,0],[1,0]],dirs:'none',rot:1},
   tunnel:{name:'トンネル',sq:[[0,0],[1,0]],hex:[[0,0],[1,0]],dirs:'none',two:1,rot:1},
-  cannon:{name:'大砲',sq:[[0,0],[1,0],[0,1],[1,1]],hex:FLOWER,dirs:'aim'}};
+  cannon:{name:'大砲',sq:[[0,0],[1,0],[2,0]],hex:[[0,0],[1,0],[0,1]],dirs:'aim'}};
 /* 大砲の向き:R120 の番号。上半分(0=右、60=左、90=真上、60〜119 と 0)だけに丸める */
 const canA=a=>{a=((a|0)%120+120)%120;return a===0||a>=60?a:a<30?0:60};
-const CAN_R={sq:20,hex:22},CAN_HOLD=12;
+const CAN_R={sq:13,hex:16}   /* 3マスに収まる大きさ(四角は横3マスの中央、六角は3つが接する頂点が中心) */,CAN_HOLD=12;
 const isTet=k=>!!(TET[k]||HEXT[k]);
 const nameOf=k=>TET[k]?k+'ミノ':HEXT[k]?k:GIM[k].name;
 function rotSq(cells,rot){let c=cells;for(let i=0;i<rot;i++)c=c.map(([x,y])=>[-y,x]);const mx=Math.min(...c.map(p=>p[0])),my=Math.min(...c.map(p=>p[1]));return c.map(([x,y])=>[x-mx,y-my])}
@@ -301,10 +301,10 @@ function decode(str){str=str.trim();if(!str.startsWith('B1.'))throw new Error('B
 
 /* ---------------- app state ---------------- */
 let world=newWorld(4,'sq');
-const ui={balls:[10,15],tool:'T',rot:0,canV:90,offTimer:true,owner:0,mode:'timing',sweepT:3,swStep:0,swDir:1,swAcc:0,pos:16,dir:1,guide:'none',speed:.5,restore:false,hover:null,touchPrev:null,ghosts:[],ver:0,bulk:null,bulkRunning:false,rndN:12,tab:'t',rdN:10,rdGap:18,winTab:'match',drag:null,view:(()=>{try{return localStorage.getItem('tamatori-blocklab-view')==='flat'?'flat':'persp'}catch(e){return'persp'}})()};
+const ui={simG:true,balls:[10,15],tool:'T',rot:0,canV:90,offTimer:true,owner:0,mode:'timing',sweepT:3,swStep:0,swDir:1,swAcc:0,pos:16,dir:1,guide:'none',speed:.5,restore:false,hover:null,touchPrev:null,ghosts:[],ver:0,bulk:null,bulkRunning:false,rndN:12,tab:'t',rdN:10,rdGap:18,winTab:'match',drag:null,view:(()=>{try{return localStorage.getItem('tamatori-blocklab-view')==='flat'?'flat':'persp'}catch(e){return'persp'}})()};
 let undoS=[],redoS=[],live=null,vcache={key:'',msg:''};
 /* 試合の流れ:what は置くもの(t=ブロック/g=ギミック)、rounds は1人が置く数(1つ置くごとに次の人へ) */
-const FLOW=[{k:'place',what:'t',rounds:3},{k:'place',what:'g',rounds:1},{k:'drop',n:10},{k:'place',what:'g',rounds:1},{k:'place',what:'t',rounds:3},{k:'drop',n:15}];
+const FLOW=[{k:'place',what:'t',rounds:3},{k:'place',what:'g',rounds:1,sim:1},{k:'drop',n:10},{k:'place',what:'g',rounds:1,sim:1},{k:'place',what:'t',rounds:3},{k:'drop',n:15}];
 /* match:{ph:何番目の段階, order:置く順, turn:段階内の何手目, seed:試合の種, base:先手, gap:落とす間隔, q:ブロックの山, bags:山を作った回数,
    dropping, done, net:オンラインか, me:自分の番号, names:表示名, acts:適用待ちの行動, gone:抜けた人, wait:自分の行動の返事待ち, lost:切断理由} */
 let match=null;
@@ -394,7 +394,7 @@ function buildPiece(p,grid,ghost){
       break}
     case'cannon':{ // 台座と砲身。玉が入ると砲身が膨らむ
       const R=CAN_R[grid]/10;add(M(cylGeo(R,1.2),mat,ol));const piv=add(new THREE.Group());piv.position.z=1.6;
-      const barrel=localCap(0,0,R*10+20,0,9,ghost?mat:navy,ol);piv.add(barrel);const mz=M(new THREE.TorusGeometry(.75,.25,8,16),ghost?mat:white,ol);mz.rotation.y=Math.PI/2;mz.position.set(R+2,0,1.2);piv.add(mz);
+      const barrel=localCap(0,0,R*10+13,0,6.5,ghost?mat:navy,ol);piv.add(barrel);const mz=M(new THREE.TorusGeometry(.55,.2,8,16),ghost?mat:white,ol);mz.rotation.y=Math.PI/2;mz.position.set(R+1.3,0,1.2);piv.add(mz);
       const dome=add(M(new THREE.SphereGeometry(R*.55,18,12),ghost?mat:white,ol));dome.position.z=1.4;
       upd=()=>{piv.rotation.z=-p.st.a*Math.PI/60;const k=p.st.load?1+.25*Math.sin(performance.now()/40):1;piv.scale.set(1,k,k)};break}
   }
@@ -611,7 +611,12 @@ function phaseOrder(ph){const N=world.N,o=[...Array(N).keys()].map(i=>(match.bas
 const curPlayer=()=>match.order[match.turn%match.order.length];
 const turnKey=()=>match.ph*100+match.turn;   // 行動がどの手番のものか(時間切れのパスが二重に届いても次の人の番を飛ばさないように)
 const TURN_SEC=30;
-const myTurn=()=>inMatch()&&FLOW[match.ph].k==='place'&&(!match.net||curPlayer()===match.me)&&!match.wait;
+/* 同時配置(ギミックの段階):全員がこっそり置き場所を決め、そろったら一斉に公開。被った人どうしは置けない。
+   オンラインは全員が同時に、1台のときは順番に(ほかの人には見せない)。match.plans[席]=置く内容(パスは null、未提出は undefined) */
+const simPh=()=>inMatch()&&!!FLOW[match.ph].sim&&match.simG;
+const planned=i=>!!match.plans&&match.plans[i]!==undefined;
+const nPlanned=()=>{let n=0;for(let i=0;i<world.N;i++)if(planned(i))n++;return n};
+const myTurn=()=>inMatch()&&FLOW[match.ph].k==='place'&&!match.wait&&(!match.net||(simPh()?!planned(match.me):curPlayer()===match.me));
 // ブロックの山:全種類を種から決まるランダム順に並べ、先頭の2つが選べる。足りなくなったら次の山を足す
 function refillBag(){while(match.q.length<2){const ks=tetKinds().slice(),n=match.bags++;for(let i=ks.length-1;i>0;i--){const j=Math.floor(rng(match.seed,91,n,i)*(i+1));const t=ks[i];ks[i]=ks[j];ks[j]=t}match.q.push(...ks)}}
 const offer=()=>match.q.slice(0,2);
@@ -623,7 +628,7 @@ function dropN(ph){const k=FLOW.slice(0,ph).filter(f=>f.k==='drop').length,v=mat
 let lastWin=null; // 前の試合の勝者 {net,N,ids}。メニューに戻ると消える
 function startMatch(N,cfg){
   if(live)return;
-  cfg=cfg||{N:N||world.N,grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap,timer:ui.offTimer,gb:goalBlock,balls:ui.balls.slice()};
+  cfg=cfg||{N:N||world.N,grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap,timer:ui.offTimer,gb:goalBlock,balls:ui.balls.slice(),simG:ui.simG};
   if(cfg.rs)Object.assign(RS,cfg.rs);if(cfg.gb!=null)goalBlock=!!cfg.gb;
   world=newWorld(cfg.N,cfg.grid);world.seed=cfg.wseed;
   // オンラインの席(色と順番)は入った順ではなく、ホストが配る種 ord から並べ替える。seat[ネットの番号]=席。再戦のたびに引き直す
@@ -632,7 +637,7 @@ function startMatch(N,cfg){
   // 再戦なら前回の勝者(オンラインはネットの番号で覚えている)の名前に👑
   const prev=lastWin&&lastWin.net===!!cfg.net&&lastWin.N===cfg.N?lastWin.ids.map(id=>cfg.net?seat[id]:id):[];
   match={seat,host:!!cfg.net&&cfg.me===0,prev,ph:0,turn:0,order:[],seed:cfg.seed,base:Math.floor(rng(cfg.seed,7,0,0)*cfg.N),gap:cfg.gap,q:[],bags:0,dropping:false,done:false,
-    net:!!cfg.net,me:cfg.net?seat[cfg.me]:-1,names,acts:[],gone:[],wait:false,lost:'',limit:cfg.net||cfg.timer?TURN_SEC:0,tStart:0,
+    net:!!cfg.net,simG:cfg.simG==null?true:!!cfg.simG,plans:[],me:cfg.net?seat[cfg.me]:-1,names,acts:[],gone:[],wait:false,lost:'',limit:cfg.net||cfg.timer?TURN_SEC:0,tStart:0,
     balls:(Array.isArray(cfg.balls)?cfg.balls:[]).slice(0,2).map(v=>Math.max(1,Math.min(60,v|0)))};
   $('winPop').hidden=true;ui.stamp=null;
   ui.ghosts=[];drawGhosts();clearPieceObjs();gridChanged();buildDividers();drawFace();openSheet(null);showHome(null);enterPhase(0);
@@ -640,13 +645,34 @@ function startMatch(N,cfg){
 function enterPhase(ph){
   match.ph=ph;match.dropping=false;undoS=[];redoS=[];cancelPend();
   if(ph>=FLOW.length){match.done=true;lastWin={net:match.net,N:world.N,ids:winners().map(s=>match.net?match.seat.indexOf(s):s)};ui.tool='aim';changed();drawFace();winFx();return}
-  const f=FLOW[ph];if(f.k==='place'){match.order=phaseOrder(ph);match.turn=0;beginTurn()}else ui.tool='aim';
+  const f=FLOW[ph];if(f.k==='place'){match.order=phaseOrder(ph);match.turn=0;match.plans=[];beginTurn()}else ui.tool='aim';
   changed();
 }
 function beginTurn(){
-  const f=FLOW[match.ph];ui.owner=curPlayer();ui.tab=f.what;cancelPend();ui.rot=0;ui.touchPrev=null;
+  const f=FLOW[match.ph];ui.owner=simPh()&&match.net?match.me:curPlayer();ui.tab=f.what;cancelPend();ui.rot=0;ui.touchPrev=null;
   if(f.what==='t'){refillBag();if(!offer().includes(ui.tool))ui.tool=offer()[0]}else if(!GIM[ui.tool])ui.tool='bumper';previewKey='';
   match.tStart=performance.now();match.tickS=-1;turnFx();
+}
+function afterPlan(by){
+  if(by===ui.owner){ui.pend=null;setHint('');ui.touchPrev=null}
+  SFX.play('place',{x:W/2});
+  if(nPlanned()>=world.N){resolvePlans();return}
+  if(!match.net){match.turn++;beginTurn()}
+  changed();
+}
+/* 全員の置き場所がそろったら公開。マスが1つでも被った人どうしは全員なし。残りを席の順に置く(順番が固定なので決定論) */
+function resolvePlans(){
+  const N=world.N,ps=[],cnt={},clash=[],ng=[],put=[];
+  for(let i=0;i<N;i++){const a=match.plans[i];if(!a)continue;const p=makePiece(world,a[0],a[1],a[2],a[3],i,a[4]);world.nextId--;ps.push({i,a,p,ks:cellsOf(p).map(([c,r])=>kk(c,r))})}
+  for(const q of ps)for(const k of q.ks.filter((k,j)=>q.ks.indexOf(k)===j))cnt[k]=(cnt[k]||0)+1;
+  for(const q of ps){
+    if(q.ks.some(k=>cnt[k]>1)){clash.push(q);continue}
+    const p=makePiece(world,q.a[0],q.a[1],q.a[2],q.a[3],q.i,q.a[4]);
+    if(validate(world,p)){world.nextId--;ng.push(q);continue}   /* 単独では置けても、ほかの人のと合わせるとゴールが塞がる等 */
+    world.pieces.push(p);put.push(q)}
+  (match.reveals||(match.reveals={}))[match.ph]={clash:clash.map(q=>q.i),ng:ng.map(q=>q.i),put:put.map(q=>q.i)};
+  revealFx(clash.concat(ng));
+  enterPhase(match.ph+1);
 }
 function afterPlace(){
   if(++match.turn<match.order.length*FLOW[match.ph].rounds){beginTurn();changed();return}
@@ -657,12 +683,14 @@ function afterPlace(){
 function act(a){if(match&&match.net){match.wait=a.k!=='drop';window.NET.send(a);refreshUI();return}applyAct(a)}
 function applyAct(a){
   if(!inMatch())return;const f=FLOW[match.ph];if(match.net&&a.by===match.me)match.wait=false;
-  if(a.k==='place'||a.k==='pass'){if(f.k!=='place'||a.by!==curPlayer()||(a.tk!=null&&a.tk!==turnKey()))return}
+  if(a.k==='place'||a.k==='pass'){if(f.k!=='place'||(a.tk!=null&&a.tk!==turnKey()))return;
+    if(simPh()){if(!(a.by>=0&&a.by<world.N)||planned(a.by)||(!match.net&&a.by!==curPlayer()))return}else if(a.by!==curPlayer())return}
   if(a.k==='place'){const[kind,rot,c,r,ex]=a.p;if(f.what==='t'?!offer().includes(kind):!GIM[kind])return;
     const p=makePiece(world,kind,rot|0,c|0,r|0,a.by,ex);if(validate(world,p)||(kind==='tunnel'&&p.fp.length!==4)){world.nextId--;return}
+    if(simPh()){world.nextId--;match.plans[a.by]=[kind,rot|0,c|0,r|0,ex==null?null:ex];afterPlan(a.by);refreshUI();return}
     world.pieces.push(p);if(f.what==='t')match.q.splice(match.q.indexOf(kind),1);
     if(a.by===ui.owner){ui.pend=null;setHint('');ui.touchPrev=null}SFX.play('place',{x:gimCenterAny(p)});changed();afterPlace()}
-  else if(a.k==='pass')afterPlace();
+  else if(a.k==='pass'){if(simPh()){match.plans[a.by]=null;afterPlan(a.by)}else afterPlace()}
   else if(a.k==='drop'){if(f.k!=='drop'||match.dropping||a.ph!==match.ph||(match.net&&!a.host))return;startDrop()}
   refreshUI();
 }
@@ -671,10 +699,12 @@ const gimCenterAny=p=>isTet(p.kind)?gridOf(world).center(p.cells[0].c,p.cells[0]
 function pumpActs(){
   if(!match||live)return;
   while(match.acts.length&&!live)applyAct(match.acts.shift());
-  if(match.net&&window.NET.isHost&&placePh()&&match.gone[curPlayer()]){const k=match.ph+':'+match.turn;if(match.autoK!==k){match.autoK=k;window.NET.send({k:'pass',by:curPlayer(),proxy:1,tk:turnKey()})}}
+  const ak=match.autoS||(match.autoS={});
+  if(match.net&&window.NET.isHost&&simPh())for(let i=0;i<world.N;i++){const k=turnKey()+':'+i;if(match.gone[i]&&!planned(i)&&!ak[k]){ak[k]=1;window.NET.send({k:'pass',by:i,proxy:1,tk:turnKey()})}}
+  if(match.net&&window.NET.isHost&&placePh()&&!simPh()&&match.gone[curPlayer()]){const k=match.ph+':'+match.turn;if(match.autoK!==k){match.autoK=k;window.NET.send({k:'pass',by:curPlayer(),proxy:1,tk:turnKey()})}}
 }
 const placePh=()=>inMatch()&&FLOW[match.ph].k==='place';
-function matchPass(){if(!myTurn()||live)return;act({k:'pass',by:curPlayer(),tk:turnKey()})}
+function matchPass(){if(!myTurn()||live)return;act({k:'pass',by:ui.owner,tk:turnKey()})}
 // 玉を落とすのはホストだけ(オフラインは誰でも)
 const canDrop=()=>!match.net||match.host;
 function matchDrop(){if(!inMatch()||FLOW[match.ph].k!=='drop'||match.dropping||live||!canDrop())return;act({k:'drop',ph:match.ph,by:match.net?match.me:0})}
@@ -695,28 +725,34 @@ function renderBanner(){
     const again=!match.net||(window.NET.isHost&&window.NET.online>=2)?'<button class="btn y" data-a="again">もう一度</button>':'';
     h=`<span class="big">${win.length>1?'引き分け!':dot(win[0])+esc(pname(win[0]))+'の勝ち!'}</span><span class="sc">${t.map((v,i)=>dot(i)+v).join(' ')}</span>${again}<button class="btn" data-a="home">メニューへ</button>`}
   else{const f=FLOW[match.ph];
-    if(f.k==='place'){const who=curPlayer(),mine=!match.net||who===match.me,k=Math.floor(match.turn/match.order.length)+1;
+    const tmr=match.limit?'<span class="tm" id="tm"><i></i><b></b></span>':'',pass='<button class="btn" data-a="pass">パス</button>';
+    if(f.k==='place'&&simPh()){const ds=[...Array(world.N).keys()].map(i=>`<b class="dot${planned(i)?'':' off'}" style="--c:${PC[i]}"></b>`).join('');
+      if(match.net){const mine=!planned(match.me);h=`${step}<b>${mine?'同時にギミック':'公開待ち'}</b><span class="dots">${ds}</span>${mine?tmr+pass:''}`}
+      else{const who=curPlayer();h=`${step}${dot(who)}<b>${esc(pname(who))}の番</b><span>ギミック(ひみつ)</span>${tmr}${pass}`}}
+    else if(f.k==='place'){const who=curPlayer(),mine=!match.net||who===match.me,k=Math.floor(match.turn/match.order.length)+1;
       h=`${step}${dot(who)}<b>${match.net&&mine?'あなた':esc(pname(who))}の番</b><span>${f.what==='t'?'ブロック':'ギミック'}${f.rounds>1?` ${k}/${f.rounds}`:''}</span>${match.limit?'<span class="tm" id="tm"><i></i><b></b></span>':''}${mine?'<button class="btn" data-a="pass">パス</button>':''}`}
     else{const n=dropN(match.ph);h=`${step}<b>${match.dropping?n+'球 落下中…':'ランダムに'+n+'球'}</b>${match.dropping?'':canDrop()?'<button class="btn y" data-a="drop">落とす!</button>':'<span>ホストが落とします</span>'}`}}
   if(el.innerHTML!==h){el.innerHTML=h;el.hidden=false;fit()}
 }
 // 手番が始まったときの演出(描画側のみ)。オンラインでは自分の番を大きく知らせる
 function turnFx(){
-  const who=curPlayer(),mine=match.net&&who===match.me,el=$('turnPop');
-  el.innerHTML=`<b class="dot" style="--c:${PC[who]}"></b>${mine?'あなたの番!':esc(pname(who))+'の番'}${match.limit?`<small>${TURN_SEC}秒</small>`:''}`;
+  const sim=simPh(),who=sim&&match.net?match.me:curPlayer(),mine=match.net&&who===match.me,el=$('turnPop');
+  const sub=sim?(match.net?'置き場所が被ると、被った人は置けません':'ほかの人は見ないでね'):match.limit?`${TURN_SEC}秒`:'';
+  el.innerHTML=`<b class="dot" style="--c:${PC[who]}"></b>${sim&&match.net?'みんな同時にギミック!':mine?'あなたの番!':esc(pname(who))+'の番'}${sub?`<small>${sub}</small>`:''}`;
   el.style.setProperty('--c',PC[who]);el.className='turnPop'+(mine?' mine':'');void el.offsetWidth;el.classList.add('go');el.hidden=false;
   SFX.play(mine||!match.net?'myturn':'turn');if(mine&&navigator.vibrate)try{navigator.vibrate(60)}catch(e){}
 }
 // 持ち時間:帯に残り秒と減っていくバーを出し、残り5秒からは赤く点滅して音で知らせる。0秒で自動的にパス
 function turnTimer(){
   if(!inMatch()||!match.limit||FLOW[match.ph].k!=='place'||live)return;
-  const rem=match.limit-(performance.now()-match.tStart)/1000,who=curPlayer(),mine=!match.net||who===match.me;
+  const rem=match.limit-(performance.now()-match.tStart)/1000,sim=simPh(),who=sim&&match.net?match.me:curPlayer(),mine=!match.net||(sim?!planned(match.me):who===match.me);
   const el=$('tm');if(el){const s=Math.max(0,Math.ceil(rem));el.querySelector('b').textContent=s;el.querySelector('i').style.width=Math.max(0,rem/match.limit*100)+'%';el.classList.toggle('hurry',rem<=5)}
   const sec=Math.ceil(rem);if(rem<=5&&rem>0&&sec!==match.tickS){match.tickS=sec;if(mine)SFX.play('tick',{v:sec})}
   const k=turnKey();
   if(rem<=0&&mine&&match.toK!==k&&!match.wait){match.toK=k;cancelPend();ui.touchPrev=null;SFX.play('timeup');notice('時間切れ!パスします');act({k:'pass',by:who,tk:k})}
   // 応答のない人(画面を閉じた・止まった)の番は、ホストが少し待ってから代わりにパスする
-  if(match.net&&window.NET.isHost&&!mine&&rem<=-12&&match.hostK!==k){match.hostK=k;window.NET.send({k:'pass',by:who,proxy:1,tk:k})}
+  if(match.net&&window.NET.isHost&&sim&&rem<=-12){const ak=match.autoS||(match.autoS={});for(let i=0;i<world.N;i++)if(i!==match.me&&!planned(i)&&!ak[k+':'+i]){ak[k+':'+i]=1;window.NET.send({k:'pass',by:i,proxy:1,tk:k})}}
+  else if(match.net&&window.NET.isHost&&!mine&&rem<=-12&&match.hostK!==k){match.hostK=k;window.NET.send({k:'pass',by:who,proxy:1,tk:k})}
 }
 // 勝者の演出:順位表のカード、紙吹雪、勝った色のゴールを金色で囲む(描画側のみ)
 const winners=()=>{const t=world.tally.slice(0,world.N),mx=Math.max(...t);return t.map((v,i)=>v===mx?i:-1).filter(i=>i>=0)};
@@ -823,7 +859,7 @@ function goHome(){
   if(match)exitMatch();if(lobby){window.NET.leave();lobby=null}showHome('top');
 }
 function again(){if(!match)return;if(!match.net)return startMatch(world.N);if(window.NET.isHost)netStart()}
-function netStart(){window.NET.start({ord:(Math.random()*2147483647)|0,balls:ui.balls.slice(),grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap,gb:goalBlock,rs:Object.fromEntries(PARAMS.map(p=>[p[0],RS[p[0]]]))})}
+function netStart(){window.NET.start({ord:(Math.random()*2147483647)|0,balls:ui.balls.slice(),grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap,gb:goalBlock,simG:ui.simG,rs:Object.fromEntries(PARAMS.map(p=>[p[0],RS[p[0]]]))})}
 function renderLobby(){if(!lobby)return;const L=lobby;$('lCode').textContent=window.NET.code;$('lCount').textContent=`${L.names.length}人 / 最大4人`;
   $('lList').innerHTML=L.names.map((n,i)=>`<li><b class="dot" style="--c:#c9cfe6"></b><span>${esc(n)}</span>${i===0?'<em>ホスト</em>':''}${i===L.me?'<em class="me">あなた</em>':''}</li>`).join('');
   $('lStart').hidden=!L.host;$('lBalls').hidden=!L.host;$('lStart').disabled=L.names.length<2;$('lMsg').textContent=(L.host?(L.names.length<2?'2人以上集まると開始できます':'そろったら「開始する」'):'ホストの開始を待っています…')+'(色と順番は開始時にランダムで決まります)'}
@@ -846,10 +882,11 @@ $('hNSeg').onclick=e=>{const v=+e.target.dataset.v;if(v){homeN=v;on2('#hNSeg but
 // 落とす玉の数の選択(オフラインの設定画面とロビーのホスト用。どちらも ui.balls を共有)
 {const opts=[3,5,8,10,12,15,20,25,30,40,50].map(v=>`<option value="${v}">${v}球</option>`).join('');
   for(const id of['hB1','hB2','lB1','lB2']){const el=$(id);el.innerHTML=opts;el.onchange=()=>{const k=id.endsWith('1')?0:1;ui.balls[k]=+el.value;syncBallSel()}}}
+for(const id of['hSimG','lSimG'])$(id).onchange=e=>{ui.simG=e.target.checked;$('hSimG').checked=$('lSimG').checked=ui.simG};
 function syncBallSel(){$('hB1').value=$('lB1').value=ui.balls[0];$('hB2').value=$('lB2').value=ui.balls[1]}
 syncBallSel();
 $('verT').textContent=$('verM').textContent=`v${VERSION}`+(BUILD!=='dev'?` (${BUILD})`:'');
-$('hOffStart').onclick=()=>{if(match)exitMatch();ui.offTimer=$('hTimer').checked;startMatch(homeN)};
+$('hOffStart').onclick=()=>{if(match)exitMatch();ui.offTimer=$('hTimer').checked;ui.simG=$('hSimG').checked;startMatch(homeN)};
 $('hCode').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,4)};
 $('hJoin').onclick=()=>{const name=$('hName').value.trim().slice(0,10),code=$('hCode').value.trim();
   if(!name){$('hMsg').textContent='表示名を入れてください';return}if(!/^\d{4}$/.test(code)){$('hMsg').textContent='部屋コードは4桁の数字です';return}
@@ -877,7 +914,7 @@ function checkAt(hc,hr){const key=[ui.ver,ui.tool,ui.rot,ui.canV,hc,hr,ui.pend?u
   let m='';if(twoStep()&&ui.pend){if(ui.tool==='warp'&&hc===ui.pend.hc&&hr===ui.pend.hr)m='入口とは別の場所を選んでください';else if(ui.tool==='tunnel'&&candidate(hc,hr).st.k<=0)m='出口は入口より2段以上下に置いてください'}
   vcache.msg=m||validate(world,candidate(hc,hr))}return vcache.msg}
 function cancelPend(){if(!ui.pend)return;ui.pend=null;vcache.key='';previewKey='';setHint('')}
-function tryPlace(hc,hr){if(live){setStatus('玉が落ち終わるまで置けません',true);return}if(match&&!myTurn()){setStatus(match.wait?'送信中です':'相手の番です',true);return}const msg=checkAt(hc,hr);if(msg){setStatus('置けません:'+msg,true);return}
+function tryPlace(hc,hr){if(live){setStatus('玉が落ち終わるまで置けません',true);return}if(match&&!myTurn()){setStatus(match.wait?'送信中です':simPh()?'置き場所は決定済みです。公開を待っています':'相手の番です',true);return}const msg=checkAt(hc,hr);if(msg){setStatus('置けません:'+msg,true);return}
   const x=ui.hover?ui.hover.x:270;
   if(twoStep()&&!ui.pend){ui.pend={hc,hr};ui.touchPrev=null;vcache.key='';previewKey='';SFX.play('place',{x});setHint(ui.tool==='warp'?'ワープの出口を置く場所を選んでください':'トンネルの出口を、入口の真下で選んでください');refreshUI();return}
   if(match){const cd=candidate(hc,hr);ui.pend=null;setHint('');ui.touchPrev=null;act({k:'place',by:ui.owner,tk:turnKey(),p:[cd.kind,cd.rot,cd.c,cd.r,cd.st]});return}
@@ -934,13 +971,25 @@ function addAim(obj,cd){
 /* オンライン:手番の人が置こうとしている位置を0.5秒ごとに送り、ほかの人の画面に半透明で出す(描画だけで、試合の状態には関わらない) */
 let curSentT=0,curSent='',remoteObj=null,remoteKey='';
 function sendCursor(now){
-  if(!match||!match.net||!myTurn()||now<curSentT)return;curSentT=now+500;
+  if(!match||!match.net||!myTurn()||simPh()||now<curSentT)return;curSentT=now+500;
   const q=ui.touchPrev?{x:ui.touchPrev.x,y:ui.touchPrev.y}:ui.hover;let c=null;
   if(placing()&&q&&q.y>=GY0-20&&q.y<=GYB+20){const g=cellAt(q);c=curIntent(g.hc,g.hr);c.tk=turnKey()}
   const k=JSON.stringify(c);if(k===curSent)return;curSent=k;window.NET.cursor(c);
 }
+/* 同時配置で自分が決めた置き場所を、公開まで半透明で見せる(オンラインのみ。1台のときは秘密にする) */
+let planObj=null,planKey='';
+function showPlan(){
+  const a=match&&match.net&&simPh()&&match.plans?match.plans[match.me]:null,key=a?JSON.stringify(a)+world.grid:'';if(key===planKey)return;planKey=key;
+  if(planObj){scene.remove(planObj.g);planObj=null}if(!a)return;
+  try{const cd=makePiece({nextId:-1,grid:world.grid},a[0],a[1],a[2],a[3],match.me,a[4]);planObj=buildPiece(cd,world.grid,PC[match.me]);planObj.upd();planObj.g.position.z+=.04;addAim(planObj,cd);scene.add(planObj.g)}catch(e){planObj=null}
+}
+/* 公開の演出:被って置けなかった置き場所を灰色で少しだけ見せる */
+function revealFx(bad){
+  if(bad.length){notice(bad.map(q=>pname(q.i)).join('・')+':置き場所が被って配置なし');SFX.play('timeup')}else notice('ギミックを一斉に公開!');
+  for(const q of bad){try{const o=buildPiece(q.p,world.grid,'#6e7391');o.upd();o.g.position.z+=.06;onTop(o.g);scene.add(o.g);setTimeout(()=>scene.remove(o.g),2600)}catch(e){}}
+}
 function showRemote(){
-  const rc=match&&match.net&&inMatch()&&!myTurn()&&match.rc,ok=rc&&rc.c&&rc.c.tk===turnKey()&&rc.i===curPlayer()&&!live;
+  const rc=match&&match.net&&inMatch()&&!myTurn()&&!simPh()&&match.rc,ok=rc&&rc.c&&rc.c.tk===turnKey()&&rc.i===curPlayer()&&!live;
   const key=ok?JSON.stringify(rc.c)+world.grid:'';if(key===remoteKey)return;remoteKey=key;
   if(remoteObj){scene.remove(remoteObj.g);remoteObj=null}if(!ok)return;
   try{const cd=candOf({nextId:-1,grid:world.grid},rc.c,rc.i);remoteObj=buildPiece(cd,world.grid,PC[rc.i]);remoteObj.upd();remoteObj.g.position.z+=.05;addAim(remoteObj,cd);onTop(remoteObj.g);scene.add(remoteObj.g)}catch(e){remoteObj=null}
@@ -1006,7 +1055,7 @@ function frame(t){
   syncPieces();syncBalls();
   for(const p of world.pieces)if(p._f>0)p._f=Math.max(0,p._f-dt*5);
   const[st,dr]=curAim();launcher.position.set(X(30+15*st),Y(RAILY),0);const ar=launcher.userData.ar;ar.position.x=dr>0?1.9:-1.9;ar.rotation.z=dr>0?-Math.PI/2:Math.PI/2;
-  updatePreview();sendCursor(t);showRemote();runStamps(dt);hoverInfo();showGuide();runFx(dt);
+  updatePreview();sendCursor(t);showRemote();showPlan();runStamps(dt);hoverInfo();showGuide();runFx(dt);
   renderer.render(scene,camera);
 }
 function start(d){

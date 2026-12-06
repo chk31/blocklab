@@ -39,8 +39,8 @@ test('ギミック:ワープ・×3ゲート・トンネル・大砲', async ({ p
     const tun = dropOn([['tunnel', 0, 5, 2, 0, { k: 8 }], ['O', 0, 5, 6, 1]], 165);
     // 大砲を真左に向け、縦の I を3本並べる。弾は「壊すマス数」の上限で止まる
     const wall = [['I', 1, 2, 8, 1], ['I', 1, 4, 8, 1], ['I', 1, 6, 8, 1]];
-    L.RS.canBrk = 3; const can = dropOn([['cannon', 0, 8, 10, 0, { a: 60 }], ...wall], 270);
-    L.RS.canBrk = 1; const can1 = dropOn([['cannon', 0, 8, 10, 0, { a: 60 }], ...wall], 270);
+    L.RS.canBrk = 3; const can = dropOn([['cannon', 0, 8, 10, 0, { a: 60 }], ...wall], 242);
+    L.RS.canBrk = 1; const can1 = dropOn([['cannon', 0, 8, 10, 0, { a: 60 }], ...wall], 242);
     L.RS.canBrk = 3;
     const down = L.makePiece(L.newWorld(2, 'sq'), 'cannon', 0, 3, 3, 0, { a: 30 }).st.a;
     return {
@@ -267,4 +267,27 @@ test('ブロックのマスが壊れるとその場に玉が出る(設定で切�
   });
   expect(r.on).toBeGreaterThan(0);
   expect(r.off).toBe(0);
+});
+
+test('試合:ギミックは全員が同時に置き、置き場所が被った人どうしは置けない(設定で順番にも戻せる)', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const L = window.__lab; L.ui.speed = 0; L.showHome(null); L.startMatch(3);
+    const m = L.match, tk = () => m.ph * 100 + m.turn;
+    while (m.ph === 0) L.matchPass();
+    // 1人目と2人目は同じ場所にかかる置き方(バンパーと×3ゲート)、3人目は離れた場所
+    const plan = [['bumper', 0, 4, 5, 0, null], ['gate', 0, 4, 5, 0, null], ['bumper', 0, 14, 9, 0, null]];
+    const n0 = L.world.pieces.length, mid = [];
+    for (let i = 0; i < 3; i++) { const by = L.curPlayer(), a = plan[i]; L.applyAct({ k: 'place', by, tk: tk(), p: [a[0], a[1], a[2], a[3], null] }); mid.push(L.world.pieces.length); }
+    const after = L.world.pieces.slice(n0).map((p) => p.kind), rv = m.reveals[1];
+    // 設定を切ると、これまで通り1人ずつ順番に置く
+    L.ui.simG = false; L.startMatch(2); const m2 = L.match; while (m2.ph === 0) L.matchPass();
+    const by2 = L.curPlayer(); L.applyAct({ k: 'place', by: by2, tk: m2.ph * 100 + m2.turn, p: ['bumper', 0, 4, 5, null] });
+    L.ui.simG = true;
+    return { n0, mid, after, nClash: rv.clash.length, nPut: rv.put.length, ph: m.ph, seq: [m2.simG, L.world.pieces.length, m2.ph] };
+  });
+  expect(r.mid).toEqual([r.n0, r.n0, r.n0 + 1]); // 全員がそろうまで盤面には出ない
+  expect(r.after).toEqual(['bumper']);
+  expect([r.nClash, r.nPut]).toEqual([2, 1]);
+  expect(r.ph).toBe(2);
+  expect(r.seq).toEqual([false, 1, 1]);
 });

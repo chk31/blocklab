@@ -28,11 +28,13 @@ const step = (p) => p.evaluate(() => {
     if (!m.dropping) { L.matchDrop(); return m.wait || !document.getElementById('banner').textContent.includes('ホストが落とします') ? 'gbad' : 'drop'; }
     return 'drop';
   }
-  if (L.curPlayer() !== m.me) return 'other';
+  // ギミックの段階は全員が同時に置く。1回目はわざと2人とも同じ場所(被って両方なし)、2回目は別々の場所
+  const sim = f.sim && m.simG;
+  if (sim ? m.plans[m.me] !== undefined : L.curPlayer() !== m.me) return 'other';
   const kind = f.what === 't' ? L.offer()[0] : 'bumper'; L.pickTool(kind);
   const w = L.world, G = L.GRIDS[w.grid];
-  for (let r = 2; r < 18; r++) for (let c = 0; c < 20; c++) {
-    if (!G.ok(c, r) || (c * 7 + r * 3 + m.turn) % 4) continue;
+  for (let r = sim && m.ph > 1 ? 2 + m.me * 7 : 2; r < 18; r++) for (let c = 0; c < 20; c++) {
+    if (!G.ok(c, r) || (!sim && (c * 7 + r * 3 + m.turn) % 4)) continue;
     if (!L.validate(w, L.makePiece({ nextId: -1, grid: w.grid }, kind, 0, c, r, m.me))) { L.tryPlace(c, r); return 'place'; }
   }
   L.matchPass(); return 'pass';
@@ -67,6 +69,10 @@ test('2人で部屋に入り、1試合の結果が両方で一致する', async 
   expect(res[0].done).toBe(true);
   expect(res[0].tally[0] + res[0].tally[1]).toBeGreaterThan(0);
   expect(res[1]).toEqual(res[0]);
+  // 同時配置の公開結果:1回目は被って2人ともなし、2回目は2人とも置けた(両方で同じ)
+  const rv = await Promise.all([A, B].map((p) => p.evaluate(() => window.__lab.match.reveals)));
+  expect(rv[1]).toEqual(rv[0]);
+  expect(rv[0][1].clash.length).toBe(2); expect(rv[0][3].put.length).toBe(2);
   // 勝者の演出:両方に結果のカードが出る。1人だけ勝ったなら片方が「あなたの勝ち!」
   const titles = await Promise.all([A, B].map(async (p) => { await expect(p.locator('#winPop')).toBeVisible(); return p.locator('#winPop .wtitle').textContent(); }));
   if (res[0].tally[0] !== res[0].tally[1]) expect(titles.filter((t) => t === 'あなたの勝ち!').length).toBe(1);
