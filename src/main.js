@@ -225,11 +225,13 @@ function runShot(w,step,dir,maxT){fire(w,step,dir);w.res=null;let n=0;while(inPl
 
 /* ---------------- placement ---------------- */
 function occupancy(pieces){const m=new Map();for(const p of pieces)for(const[c,r]of cellsOf(p))m.set(kk(c,r),p);return m}
+// ゴールを塞ぐ配置の禁止(初期はなし)。オンラインではホストの設定を全員で使う
+let goalBlock=false;
 function validate(w,cand){
   const g=gridOf(w),cs=cellsOf(cand);
   for(const[c,r]of cs)if(!g.ok(c,r))return'盤面の外にはみ出します';
   const occ=occupancy(w.pieces);for(const[c,r]of cs)if(occ.has(kk(c,r)))return'他のブロックと重なっています';
-  const bad=reach(w,cand);if(bad.length)return`${bad.join('・')}のゴールが塞がります`;
+  if(goalBlock){const bad=reach(w,cand);if(bad.length)return`${bad.join('・')}のゴールが塞がります`}
   return'';
 }
 function reach(w,cand){
@@ -570,8 +572,8 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* cfg:{N,grid,seed,wseed,gap,rs?,net?,me?,names?}。オンラインではホストが決めて全員に配る */
 function startMatch(N,cfg){
   if(live)return;
-  cfg=cfg||{N:N||world.N,grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap,timer:ui.offTimer};
-  if(cfg.rs)Object.assign(RS,cfg.rs);
+  cfg=cfg||{N:N||world.N,grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap,timer:ui.offTimer,gb:goalBlock};
+  if(cfg.rs)Object.assign(RS,cfg.rs);if(cfg.gb!=null)goalBlock=!!cfg.gb;
   world=newWorld(cfg.N,cfg.grid);world.seed=cfg.wseed;
   match={ph:0,turn:0,order:[],seed:cfg.seed,base:Math.floor(rng(cfg.seed,7,0,0)*cfg.N),gap:cfg.gap,q:[],bags:0,dropping:false,done:false,
     net:!!cfg.net,me:cfg.net?cfg.me:-1,names:cfg.names||null,acts:[],gone:[],wait:false,lost:'',limit:cfg.net||cfg.timer?TURN_SEC:0,tStart:0};
@@ -670,7 +672,7 @@ function refreshUI(){
   $('legend').innerHTML=[...Array(world.N).keys()].map(i=>`<span style="--c:${PC[i]}">${PN[i]}</span>`).join('')+'<span style="--c:#3a3f5c">消滅</span>';
   $('seedTxt').textContent='シード '+world.seed;syncParams();
   syncScores();$('hashTxt').textContent='盤面ハッシュ #'+hashOf(world);
-  $('restore').checked=ui.restore;$('undo').disabled=!undoS.length||!!match;$('redo').disabled=!redoS.length;
+  $('restore').checked=ui.restore;$('goalBlk').checked=goalBlock;$('undo').disabled=!undoS.length||!!match;$('redo').disabled=!redoS.length;
   const dropPh=inMatch()&&FLOW[match.ph].k==='drop';$('fabShoot').disabled=ui.bulkRunning||(!!match&&!(dropPh&&!match.dropping));$('fabShoot').textContent=match?(dropPh?`落とす!×${FLOW[match.ph].n}`:'撃つ!'):ui.rdOn?`撃つ!×${ui.rdN}`:'撃つ!';$('rdOn').checked=!!ui.rdOn;
   $('placeBtn').disabled=!(ui.touchPrev&&placing())||!!live;const rt=placing()&&(isTet(ui.tool)||GIM[ui.tool].dirs!=='none');$('rotL').disabled=$('rotR').disabled=!rt;$('rdNO').textContent=ui.rdN+'球';$('rdN').value=ui.rdN;on2('#rdGapSeg button',v=>+v===ui.rdGap);document.querySelectorAll('#wtabs button').forEach(b=>b.classList.toggle('on',b.dataset.s===sheetOpen));
   renderSaves();renderBanner();
@@ -710,6 +712,7 @@ $('resetTally').onclick=()=>{world.tally=[0,0,0,0];refreshUI()};
 $('repair').onclick=()=>{if(live)return;pushUndo();world.pieces.forEach(p=>{if(isTet(p.kind))p.cells.forEach(q=>q.hp=100);else p.hp=100});changed();setStatus('耐久を全回復しました(壊れたマスは戻りません)')};
 $('clearAll').onclick=()=>{if(live)return;pushUndo();world.pieces=[];changed();setStatus('盤面を空にしました(取り消しで戻せます)')};
 $('sample').onclick=()=>{if(live)return;pushUndo();const s=sampleBoard(world.N,world.grid);world.pieces=s.pieces;world.nextId=s.nextId;changed()};
+$('goalBlk').onchange=e=>{if(match&&match.net&&inMatch()){e.target.checked=goalBlock;return setStatus('オンライン対戦中は変えられません',true)}goalBlock=e.target.checked;changed()};
 $('rndSeg').onclick=e=>{const v=+e.target.dataset.v;if(v){ui.rndN=v;refreshUI()}};
 $('rndB').onclick=()=>{if(live)return;pushUndo();world.pieces=[];const n=randomInto(world,ui.rndN,$('rndG').checked,Math.random);changed();setStatus(`ランダムに${n}個置きました(取り消しで戻せます)`)};
 $('undo').onclick=()=>{if(!undoS.length||live)return;redoS.push(snap());restoreSnap(undoS.pop());buildDividers();drawFace()};
@@ -740,7 +743,7 @@ function goHome(){
   if(match)exitMatch();if(lobby){window.NET.leave();lobby=null}showHome('top');
 }
 function again(){if(!match)return;if(!match.net)return startMatch(world.N);if(window.NET.isHost)netStart()}
-function netStart(){window.NET.start({grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap,rs:Object.fromEntries(PARAMS.map(p=>[p[0],RS[p[0]]]))})}
+function netStart(){window.NET.start({grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap,gb:goalBlock,rs:Object.fromEntries(PARAMS.map(p=>[p[0],RS[p[0]]]))})}
 function renderLobby(){if(!lobby)return;const L=lobby;$('lCode').textContent=window.NET.code;$('lCount').textContent=`${L.names.length}人 / 最大4人`;
   $('lList').innerHTML=L.names.map((n,i)=>`<li><b class="dot" style="--c:${PC[i]}"></b><span>${esc(n)}</span>${i===0?'<em>ホスト</em>':''}${i===L.me?'<em class="me">あなた</em>':''}</li>`).join('');
   $('lStart').hidden=!L.host;$('lStart').disabled=L.names.length<2;$('lMsg').textContent=L.host?(L.names.length<2?'2人以上集まると開始できます':'そろったら「開始する」'):'ホストの開始を待っています…'}
@@ -751,6 +754,7 @@ const netH={
   left(i){if(lobby&&lobby.names)notice(`${lobby.names[i]||PN[i]}が抜けました`);if(match&&match.net){match.gone[i]=true;refreshUI()}},
   closed(m){if(match&&match.net&&!match.done){match.lost=m;refreshUI()}else if(!$('home').hidden||lobby){lobby=null;showHome('on');$('hMsg').textContent=m}else notice(m)},
   error(m){lobby=null;showHome('on');$('hMsg').textContent=m;$('hJoin').disabled=false},
+  cursor(i,c){if(match&&match.net)match.rc={i,c}},
   desync(){notice('⚠ 同期ずれを検出しました(結果が端末ごとに違います)')}
 };
 function exitMatchQuiet(){match=null;cancelPend();ui.tool=tetKinds()[2];drawFace();changed()}
@@ -773,11 +777,14 @@ const cellAt=q=>{const[hc,hr]=gridOf(world).at(q.x,q.y);return{hc,hr}};
 function pieceAt(q){if(q.y<GY0||q.y>GYB)return null;const[c,r]=gridOf(world).at(q.x,q.y);return occupancy(world.pieces).get(kk(c,r))||null}
 /* ワープとトンネルは2回に分けて置く:1回目で入口、2回目で出口(ui.pend に入口を覚えておく) */
 const twoStep=()=>!!(GIM[ui.tool]&&GIM[ui.tool].two);
-function tunK(hc,hr){const G=gridOf(world),a=G.center(ui.pend.hc,ui.pend.hr),b=G.center(hc,hr);return Math.round((b[1]-a[1])/(world.grid==='hex'?HH:CELL))}
-function buildCand(w,hc,hr){
-  if(twoStep()&&ui.pend){const a=ui.pend;return makePiece(w,ui.tool,0,a.hc,a.hr,ui.owner,ui.tool==='warp'?{bc:hc,br:hr}:{k:Math.max(0,tunK(hc,hr))})}
-  return makePiece(w,ui.tool,ui.rot,hc,hr,ui.owner,ui.tool==='cannon'?{a:ui.canV%120}:null);
+function tunK(hc,hr,pend){pend=pend||ui.pend;const G=gridOf(world),a=G.center(pend.hc,pend.hr),b=G.center(hc,hr);return Math.round((b[1]-a[1])/(world.grid==='hex'?HH:CELL))}
+// 置こうとしているもの c={k:種類,r:回転,a:大砲の向き,hc,hr,p:2回置きの1つ目}から候補を作る(自分のプレビューと、オンラインで相手の位置を見せるのに使う)
+function candOf(w,c,owner){
+  if(GIM[c.k]&&GIM[c.k].two&&c.p){const a={hc:c.p[0],hr:c.p[1]};return makePiece(w,c.k,0,a.hc,a.hr,owner,c.k==='warp'?{bc:c.hc,br:c.hr}:{k:Math.max(0,tunK(c.hc,c.hr,a))})}
+  return makePiece(w,c.k,c.r,c.hc,c.hr,owner,c.k==='cannon'?{a:c.a%120}:null);
 }
+const curIntent=(hc,hr)=>({k:ui.tool,r:ui.rot,a:ui.canV,hc,hr,p:twoStep()&&ui.pend?[ui.pend.hc,ui.pend.hr]:null});
+function buildCand(w,hc,hr){return candOf(w,curIntent(hc,hr),ui.owner)}
 function candidate(hc,hr){return buildCand({nextId:-1,grid:world.grid},hc,hr)}
 function checkAt(hc,hr){const key=[ui.ver,ui.tool,ui.rot,ui.canV,hc,hr,ui.pend?ui.pend.hc+'/'+ui.pend.hr:''].join(',');if(vcache.key!==key){vcache.key=key;
   let m='';if(twoStep()&&ui.pend){if(ui.tool==='warp'&&hc===ui.pend.hc&&hr===ui.pend.hr)m='入口とは別の場所を選んでください';else if(ui.tool==='tunnel'&&tunK(hc,hr)<2)m='出口は入口より2段以上下に置いてください'}
@@ -825,13 +832,30 @@ function updatePreview(){
   const g=cellAt(q),msg=checkAt(g.hc,g.hr),key=[world.grid,ui.tool,ui.rot,ui.canV,g.hc,g.hr,ui.owner,!!msg].join(',');
   if(key===previewKey)return;previewKey=key;if(previewObj)scene.remove(previewObj.g);
   const cd=candidate(g.hc,g.hr);previewObj=buildPiece(cd,world.grid,msg?'#ff3b3b':PC[ui.owner]);previewObj.upd();previewObj.g.position.z+=.05;
-  // 大砲は撃つ向きを矢印で見せる
-  if(cd.kind==='cannon'){const[cx,cy]=gimCenter(cd,world.grid),d=R120[cd.st.a],e=[cx+d[0]*150,cy+d[1]*150],n=[-d[1],d[0]],h=18;
-    const ar=new THREE.Group(),gp=previewObj.g.position;ar.position.set(-gp.x,-gp.y,0);   // 線は盤面の座標で描くので、ギミックの置き位置のぶんを打ち消す
-    ar.add(thickLine([[cx+d[0]*34,cy+d[1]*34],e],0x1d2550,.9));
-    ar.add(thickLine([[e[0]-d[0]*h+n[0]*h*.7,e[1]-d[1]*h+n[1]*h*.7],e,[e[0]-d[0]*h-n[0]*h*.7,e[1]-d[1]*h-n[1]*h*.7]],0x1d2550,.9));previewObj.g.add(ar)}
+  addAim(previewObj,cd);
   scene.add(previewObj.g);
   if(!ui.touchPrev)setStatus(msg?msg:'ここに置けます',!!msg,true);
+}
+// 大砲は撃つ向きを矢印で見せる
+function addAim(obj,cd){
+  if(cd.kind==='cannon'){const[cx,cy]=gimCenter(cd,world.grid),d=R120[cd.st.a],e=[cx+d[0]*150,cy+d[1]*150],n=[-d[1],d[0]],h=18;
+    const ar=new THREE.Group(),gp=obj.g.position;ar.position.set(-gp.x,-gp.y,0);   // 線は盤面の座標で描くので、ギミックの置き位置のぶんを打ち消す
+    ar.add(thickLine([[cx+d[0]*34,cy+d[1]*34],e],0x1d2550,.9));
+    ar.add(thickLine([[e[0]-d[0]*h+n[0]*h*.7,e[1]-d[1]*h+n[1]*h*.7],e,[e[0]-d[0]*h-n[0]*h*.7,e[1]-d[1]*h-n[1]*h*.7]],0x1d2550,.9));obj.g.add(ar)}
+}
+/* オンライン:手番の人が置こうとしている位置を0.5秒ごとに送り、ほかの人の画面に半透明で出す(描画だけで、試合の状態には関わらない) */
+let curSentT=0,curSent='',remoteObj=null,remoteKey='';
+function sendCursor(now){
+  if(!match||!match.net||!myTurn()||now<curSentT)return;curSentT=now+500;
+  const q=ui.touchPrev?{x:ui.touchPrev.x,y:ui.touchPrev.y}:ui.hover;let c=null;
+  if(placing()&&q&&q.y>=GY0-20&&q.y<=GYB+20){const g=cellAt(q);c=curIntent(g.hc,g.hr);c.tk=turnKey()}
+  const k=JSON.stringify(c);if(k===curSent)return;curSent=k;window.NET.cursor(c);
+}
+function showRemote(){
+  const rc=match&&match.net&&inMatch()&&!myTurn()&&match.rc,ok=rc&&rc.c&&rc.c.tk===turnKey()&&rc.i===curPlayer()&&!live;
+  const key=ok?JSON.stringify(rc.c)+world.grid:'';if(key===remoteKey)return;remoteKey=key;
+  if(remoteObj){scene.remove(remoteObj.g);remoteObj=null}if(!ok)return;
+  try{const cd=candOf({nextId:-1,grid:world.grid},rc.c,rc.i);remoteObj=buildPiece(cd,world.grid,PC[rc.i]);remoteObj.upd();remoteObj.g.position.z+=.05;addAim(remoteObj,cd);scene.add(remoteObj.g)}catch(e){remoteObj=null}
 }
 let hoverInfoT=0;
 function hoverInfo(){if(placing()||live||!ui.hover||performance.now()<hoverInfoT)return;hoverInfoT=performance.now()+120;const p=pieceAt(ui.hover);if(!p)return;let hp=p.hp;if(isTet(p.kind)){const[c,r]=gridOf(world).at(ui.hover.x,ui.hover.y);const q=p.cells.find(z=>z.c===c&&z.r===r);if(q)hp=q.hp}setStatus(`${nameOf(p.kind)}(${PN[p.owner]}) 耐久 ${hp}/100`,false,true)}
@@ -872,7 +896,7 @@ function frame(t){
   syncPieces();syncBalls();
   for(const p of world.pieces)if(p._f>0)p._f=Math.max(0,p._f-dt*5);
   const[st,dr]=curAim();launcher.position.set(X(30+15*st),Y(RAILY),0);const ar=launcher.userData.ar;ar.position.x=dr>0?1.9:-1.9;ar.rotation.z=dr>0?-Math.PI/2:Math.PI/2;
-  updatePreview();hoverInfo();showGuide();runFx(dt);
+  updatePreview();sendCursor(t);showRemote();hoverInfo();showGuide();runFx(dt);
   renderer.render(scene,camera);
 }
 function start(d){

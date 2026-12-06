@@ -73,6 +73,7 @@
       players[i].seen = Date.now();
       if (d.t === 'act') hostAct(i, d.a);
       else if (d.t === 'hash') hostHash(i, d.ph, d.h);
+      else if (d.t === 'cur') { const m = { t: 'cur', i, c: d.c }; players.forEach((p, j) => { if (j !== i && p.conn && p.on) send(p.conn, m) }); H.cursor(i, d.c) }
     });
     c.on('close', () => dropGuest(c));
   }
@@ -110,6 +111,7 @@
         else if (d.t === 'act') H.act(d.a);
         else if (d.t === 'left') H.left(d.i);
         else if (d.t === 'desync') H.desync();
+        else if (d.t === 'cur') H.cursor(d.i, d.c);
         else if (d.t === 'reject') { const h = H; leave(); h.error(d.why) }
       });
       toHost.on('close', () => { if (g !== gen) return; const h = H; leave(); h.closed(ok ? 'ホストとの接続が切れました' : 'その部屋につながりませんでした') });
@@ -146,6 +148,8 @@
     });
   }
   function act(a) { if (isHost) hostAct(0, a); else send(toHost, { t: 'act', a }) }
+  // 置こうとしている位置(描画用)。順番の管理はせず、ほかの人へそのまま中継する
+  function cursor(c) { if (isHost) bcast({ t: 'cur', i: 0, c }); else send(toHost, { t: 'cur', c }) }
   function hash(ph, h) { if (isHost) hostHash(0, ph, h); else send(toHost, { t: 'hash', ph, h }) }
   function leave() {
     gen++; clearInterval(beat); hostSeen = 0;
@@ -154,5 +158,5 @@
     try { if (peer) peer.destroy() } catch (e) { }
     peer = null; toHost = null; players = []; isHost = false; started = false; hashes = {};
   }
-  window.NET = { join, start, send: act, hash, leave, get isHost() { return isHost }, get code() { return code }, get online() { return players.filter(p => p.on).length } };
+  window.NET = { join, start, send: act, hash, cursor, leave, get isHost() { return isHost }, get code() { return code }, get online() { return players.filter(p => p.on).length } };
 })();
