@@ -3,9 +3,9 @@
 /* ---------------- rules ---------------- */
 const W=540,H=840,BR=9,RAILY=40,GOALY=780,DIVY=770,GY0=120,GYB=690;
 const DT=1/240,SUB=4,PI=3.141592653589793,SQ3=1.7320508075688772;
-const RS0={g:1500,eBlock:0.35,eWall:0.3,eBall:0.6,fr:0.02,airPct:0.05,vmax:900,inherit:150,drop:60,bump:600,gateM:3,canV:600,canBrk:3,tunV:500,boomV:450,boomR:60,dmgMax:60,dmgMin:30,stuckT:120,hitDmg:1,flare:1,sideG:.125,tunLen:1/3,tunSlope:.35,gateLow:1/3};
+const RS0={g:1500,eBlock:0.35,eWall:0.3,eBall:0.6,fr:0.02,airPct:0.05,vmax:900,inherit:150,drop:60,bump:600,gateM:3,canV:600,canBrk:3,tunV:500,boomV:450,boomR:60,dmgMax:60,dmgMin:30,stuckT:120,hitDmg:1,flare:1,sideG:.125,tunLen:1/3,tunSlope:.35,gateLow:1/3,bumpJit:.1,canJit:.05,brkBall:1};
 const RS=Object.assign({stuckD:6,boomMax:5,push:300,life:1800},RS0);
-const PARAMS=[['g','重力','',300,3000,50],['eBlock','玉とブロックの反発','',0,1,.05],['eWall','玉と外壁の反発','',0,1,.05],['eBall','玉同士の反発','',0,1,.05],['fr','衝突時の摩擦','',0,.3,.01],['airPct','空気抵抗','%',0,1,.01],['vmax','玉の最高速度','',300,1500,50],['inherit','発射台の横流れ','',0,400,10],['drop','発射の初速(下向き)','',0,400,10],['bump','バンパーで弾く速さ','',200,1000,20],['gateM','ゲートの倍率','倍',2,5,1],['canV','大砲の弾の速さ','',200,1500,50],['canBrk','大砲の弾が壊すマス数','マス',1,30,1],['tunV','トンネルで運ぶ速さ','',200,1000,50],['boomV','爆発で飛ぶ速さ','',100,900,10],['boomR','爆風の半径','px',20,150,5],['dmgMax','爆風ダメージ(中心)','',0,200,5],['dmgMin','爆風ダメージ(端)','',0,200,5],['stuckT','停止とみなす時間','tick',30,240,10],['hitDmg','接触ダメージ','',0,20,1],['flare','盤面の下辺の幅(上辺の何倍)','倍',1,1.5,.05],['sideG','左右の端のやり直しゴールの幅(下辺の何分の1)','',0,.25,.025],['tunLen','トンネルの長さの上限(盤面の高さの何倍)','倍',.1,1,.01],['tunSlope','トンネルの横ずれの上限(縦の長さの何倍)','倍',0,1,.05],['gateLow','×3ゲートを置けない下側の範囲(盤面の高さの何倍)','倍',0,.6,.01]];
+const PARAMS=[['g','重力','',300,3000,50],['eBlock','玉とブロックの反発','',0,1,.05],['eWall','玉と外壁の反発','',0,1,.05],['eBall','玉同士の反発','',0,1,.05],['fr','衝突時の摩擦','',0,.3,.01],['airPct','空気抵抗','%',0,1,.01],['vmax','玉の最高速度','',300,1500,50],['inherit','発射台の横流れ','',0,400,10],['drop','発射の初速(下向き)','',0,400,10],['bump','バンパーで弾く速さ','',200,1000,20],['gateM','ゲートの倍率','倍',2,5,1],['canV','大砲の弾の速さ','',200,1500,50],['canBrk','大砲の弾が壊すマス数','マス',1,30,1],['tunV','トンネルで運ぶ速さ','',200,1000,50],['boomV','爆発で飛ぶ速さ','',100,900,10],['boomR','爆風の半径','px',20,150,5],['dmgMax','爆風ダメージ(中心)','',0,200,5],['dmgMin','爆風ダメージ(端)','',0,200,5],['stuckT','停止とみなす時間','tick',30,240,10],['hitDmg','接触ダメージ','',0,20,1],['flare','盤面の下辺の幅(上辺の何倍)','倍',1,1.5,.05],['sideG','左右の端のやり直しゴールの幅(下辺の何分の1)','',0,.25,.025],['tunLen','トンネルの長さの上限(盤面の高さの何倍)','倍',.1,1,.01],['tunSlope','トンネルの横ずれの上限(縦の長さの何倍)','倍',0,1,.05],['gateLow','×3ゲートを置けない下側の範囲(盤面の高さの何倍)','倍',0,.6,.01],['bumpJit','バンパーで跳ね返る向きのブレ(0.1≒±6°)','',0,.5,.01],['canJit','大砲の撃ち出す向きのブレ(0.05≒±3°)','',0,.3,.01],['brkBall','ブロックのマスが壊れたらその場に玉を出す(1=出す)','',0,1,1]];
 const air=()=>1-RS.airPct/100;
 /* 盤面:上辺の幅 W、下辺の幅 W×flare(1なら長方形、1より大きいと台形)。
    下辺の左右の端 sideG ぶんは誰のものでもない「やり直しゴール」(入った玉はランダムな位置から打ち直し)。残りを人数で等分する */
@@ -16,7 +16,7 @@ const goalW=N=>(W*RS.flare-2*SG())/N;           // 色のゴール1つの幅
 const goalX=(N,i)=>-EXW()+SG()+i*goalW(N);      // i 番目のゴールの左端
 const PC=['#ff4d6d','#3b8bff','#ffc21a','#22c47a'],PN=['赤','青','黄','緑'];
 // バージョン表記。公開版は読み込みURLの ?v=コミットID も並べて出す
-const VERSION='0.9.0',BUILD=((document.currentScript&&/[?&]v=(\w+)/.exec(document.currentScript.src))||[])[1]||'dev';
+const VERSION='0.10.0',BUILD=((document.currentScript&&/[?&]v=(\w+)/.exec(document.currentScript.src))||[])[1]||'dev';
 const STAMPS=['👍','😂','😮','😱','🔥','👏','🙏','💥','😭','🎉']; // 待ち時間に貼れる絵文字
 
 /* ---------------- grids ---------------- */
@@ -125,6 +125,9 @@ function fire(w,step,dir){const b=addBall(w,30+15*step,RAILY,dir*RS.inherit,RS.d
 function inPlay(w){return w.balls.length>0}
 function shapesNow(w){if(!w.cs)w.cs=cellShapesOf(w.pieces,w.grid);const out=w.cs.slice();for(const p of w.pieces)if(!isTet(p.kind))out.push(...gimShapes(p,w.grid));return out.concat(dividerShapes(w.N))}
 const ckey=s=>s.pid*8+(s.ci!=null?s.ci:7);
+// 向きのブレ:速度 (vx,vy) に垂直な成分を (2u-1)×J だけ足して、元の速さに戻す(三角関数を使わない。u は rng から)
+function jit(b,u,J){if(!(J>0))return;const L=Math.sqrt(b.vx*b.vx+b.vy*b.vy);if(L<1e-9)return;const e=(u*2-1)*J,x=b.vx-b.vy*e,y=b.vy+b.vx*e,L2=Math.sqrt(x*x+y*y);b.vx=x*L/L2;b.vy=y*L/L2}
+const BALL_MAX=120; // 壊れたマスから出る玉も含めた、盤面の玉の上限
 function dmg(p,ci,v){if(ci!=null)p.cells[ci].hp-=v;else p.hp-=v}
 function hit(w,b,p,s,cx,cy){
   dmg(p,s.ci,RS.hitDmg);
@@ -140,7 +143,7 @@ function resolve(w,b,s){
   if(s.can&&p&&p.st.load===0&&b.nc!==p.id){b.held=p.id;b.x=cx;b.y=cy;b.vx=0;b.vy=0;b.hs=b.age;p.st.load=1;p.st.t=CAN_HOLD;w.ev.push({t:'canIn',x:cx,y:cy});return}
   const d=Math.sqrt(d2);let nx=0,ny=-1;if(d>1e-9){nx=dx/d;ny=dy/d}
   b.x=cx+nx*R;b.y=cy+ny*R;
-  if(s.bump){b.vx=nx*RS.bump;b.vy=ny*RS.bump}
+  if(s.bump){b.vx=nx*RS.bump;b.vy=ny*RS.bump;jit(b,rng(w.seed,b.id,b.age,71),RS.bumpJit)}
   else{const e=s.wall?RS.eWall:RS.eBlock;let rvx=b.vx,rvy=b.vy;const vn=rvx*nx+rvy*ny;
     if(vn<0){rvx-=(1+e)*vn*nx;rvy-=(1+e)*vn*ny;if(vn<-20){const v2=rvx*nx+rvy*ny,tx=rvx-v2*nx,ty=rvy-v2*ny;rvx-=tx*RS.fr;rvy-=ty*RS.fr}b.vx=rvx;b.vy=rvy}}
   if(p){const k=ckey(s);if(!b.ct.includes(k)){b.ct.push(k);if(!b.pt.includes(k))hit(w,b,p,s,cx,cy)}}
@@ -219,7 +222,7 @@ function tick(w){
   // 大砲:込めてから CAN_HOLD ティック後に、決めた向きへ撃ち出す
   for(const p of w.pieces){if(p.kind!=='cannon'||!p.st.load)continue;if(--p.st.t>0)continue;p.st.load=0;
     const b=w.balls.find(q=>q.held===p.id&&!q.dead);if(!b)continue;const[x,y]=gimCenter(p,w.grid),q=R120[p.st.a],o=CAN_R[w.grid]+BR+3;
-    b.held=0;b.x=x+q[0]*o;b.y=y+q[1]*o;b.vx=q[0]*RS.canV;b.vy=q[1]*RS.canV;b.proj=1;b.brk=0;b.nc=p.id;b.hs=b.age;w.ev.push({t:'canFire',x,y,a:p.st.a})}
+    b.held=0;b.x=x+q[0]*o;b.y=y+q[1]*o;b.vx=q[0]*RS.canV;b.vy=q[1]*RS.canV;jit(b,rng(w.seed,b.id,b.age,72),RS.canJit);b.proj=1;b.brk=0;b.nc=p.id;b.hs=b.age;w.ev.push({t:'canFire',x,y,a:p.st.a})}
   const ar=air();
   for(const b of w.balls){if(!free(b))continue;b.vx*=ar;b.vy*=ar;const v2=b.vx*b.vx+b.vy*b.vy;if(v2>RS.vmax*RS.vmax){const v=Math.sqrt(v2);b.vx=b.vx/v*RS.vmax;b.vy=b.vy/v*RS.vmax}}
   const shapes=shapesNow(w);
@@ -236,7 +239,8 @@ function tick(w){
   w.balls=w.balls.filter(b=>!b.dead);
   let ch=false;
   for(const p of w.pieces){
-    if(isTet(p.kind)){const n=p.cells.length,g=gridOf(w);p.cells.filter(q=>q.hp<=0).forEach(q=>{const c=g.center(q.c,q.r);w.ev.push({t:'break',x:c[0],y:c[1],p:p.owner})});p.cells=p.cells.filter(q=>q.hp>0);if(p.cells.length!==n)ch=true}
+    if(isTet(p.kind)){const n=p.cells.length,g=gridOf(w);p.cells.filter(q=>q.hp<=0).forEach(q=>{const c=g.center(q.c,q.r);w.ev.push({t:'break',x:c[0],y:c[1],p:p.owner});
+      if(RS.brkBall&&w.balls.length<BALL_MAX){const nb=addBall(w,c[0],c[1],0,0);w.ev.push({t:'spawn',x:c[0],y:c[1],bid:nb.id})}}); /* 壊れたマスの場所に玉が生まれる */p.cells=p.cells.filter(q=>q.hp>0);if(p.cells.length!==n)ch=true}
     else if(p.hp<=0){const c=gimCenter(p,w.grid);w.ev.push({t:'break',x:c[0],y:c[1],p:p.owner,big:1})}
   }
   const n0=w.pieces.length;w.pieces=w.pieces.filter(p=>isTet(p.kind)?p.cells.length>0:p.hp>0);
@@ -419,7 +423,7 @@ function drawFace(){
   if(sg>0)for(const gx of[x0,x1-sg]){c.fillStyle='#8a91b8';c.fillRect(gx,764,sg,H-764);c.fillStyle='rgba(255,255,255,.25)';c.fillRect(gx,764,sg,10);
     c.fillStyle='#fff';c.strokeStyle='#1d2550';c.textAlign='center';c.textBaseline='middle';c.font='800 30px "M PLUS Rounded 1c",sans-serif';c.lineWidth=7;c.strokeText('↺',gx+sg/2,806);c.fillText('↺',gx+sg/2,806)}
   for(let s=0;s<world.N;s++){const o=(s+world.shift)%world.N,gx=goalX(world.N,s);c.fillStyle=PC[o];c.fillRect(gx,764,sw,H-764);c.fillStyle='rgba(255,255,255,.25)';c.fillRect(gx,764,sw,10);
-    c.fillStyle='#fff';c.font='800 30px "M PLUS Rounded 1c",sans-serif';c.textAlign='center';c.textBaseline='middle';c.lineWidth=7;c.strokeStyle='#1d2550';const cx=gx+sw/2;c.font='800 20px "M PLUS Rounded 1c",sans-serif';c.lineWidth=6;const lab=match&&match.names?match.names[o]||PN[o]:PN[o];let fs=20;c.font=`800 ${fs}px "M PLUS Rounded 1c",sans-serif`;while(fs>10&&c.measureText(lab).width>sw-14){fs--;c.font=`800 ${fs}px "M PLUS Rounded 1c",sans-serif`}c.strokeText(lab,cx,786);c.fillText(lab,cx,786);
+    c.fillStyle='#fff';c.font='800 30px "M PLUS Rounded 1c",sans-serif';c.textAlign='center';c.textBaseline='middle';c.lineWidth=7;c.strokeStyle='#1d2550';const cx=gx+sw/2;c.font='800 20px "M PLUS Rounded 1c",sans-serif';c.lineWidth=6;const lab=match?pname(o):PN[o];let fs=20;c.font=`800 ${fs}px "M PLUS Rounded 1c",sans-serif`;while(fs>10&&c.measureText(lab).width>sw-14){fs--;c.font=`800 ${fs}px "M PLUS Rounded 1c",sans-serif`}c.strokeText(lab,cx,786);c.fillText(lab,cx,786);
     c.font='800 38px "M PLUS Rounded 1c",sans-serif';c.lineWidth=8;const sc=String(world.tally[o]);c.strokeText(sc,cx,818);c.fillText(sc,cx,818);
     if(match&&match.done&&!match.lost&&winners().includes(o)){c.save();c.strokeStyle='#ffd23f';c.lineWidth=8;c.strokeRect(gx+5,768,sw-10,H-772);c.font='30px sans-serif';c.fillText('👑',gx+24,800);c.restore()}}
   c.restore();scoreKey=world.tally.join()+'|'+world.N+'|'+world.shift+'|'+RS.flare+'|'+RS.sideG+'|'+(ui.tool==='gate'?RS.gateLow:0)+'|'+!!(match&&match.done);faceTex.needsUpdate=true;
@@ -482,6 +486,7 @@ function consumeEvents(show){
     else if(e.t==='gate'){floaty(e.x,e.y-16,'×'+e.v,'#ffd23f');SFX.play('gate',{x:e.x,v:e.v})}
     else if(e.t==='tunIn')SFX.play('tunIn',{x:e.x});
     else if(e.t==='tunOut')SFX.play('tunOut',{x:e.x});
+    else if(e.t==='spawn'){debris(e.x,e.y,'#ffffff',5);SFX.play('tunOut',{x:e.x})}
     else if(e.t==='refire'){floaty(e.x,e.y-20,'もう一度!','#8a91b8');floaty(e.nx,e.ny+24,'↓','#8a91b8');SFX.play('shoot',{x:e.nx})}
     else if(e.t==='canIn')SFX.play('canIn',{x:e.x});
     else if(e.t==='canFire'){const q=R120[e.a];boom(e.x+q[0]*34,e.y+q[1]*34);SFX.play('canFire',{x:e.x})}
@@ -610,25 +615,31 @@ const myTurn=()=>inMatch()&&FLOW[match.ph].k==='place'&&(!match.net||curPlayer()
 // ブロックの山:全種類を種から決まるランダム順に並べ、先頭の2つが選べる。足りなくなったら次の山を足す
 function refillBag(){while(match.q.length<2){const ks=tetKinds().slice(),n=match.bags++;for(let i=ks.length-1;i>0;i--){const j=Math.floor(rng(match.seed,91,n,i)*(i+1));const t=ks[i];ks[i]=ks[j];ks[j]=t}match.q.push(...ks)}}
 const offer=()=>match.q.slice(0,2);
-const pname=i=>match&&match.names?match.names[i]||PN[i]:PN[i];
+const pname=i=>(match&&match.names?match.names[i]||PN[i]:PN[i])+(match&&match.prev&&match.prev.includes(i)?'👑':''); // 前回の勝者に👑
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* cfg:{N,grid,seed,wseed,gap,rs?,net?,me?,names?}。オンラインではホストが決めて全員に配る */
 // 落下の段階で落とす玉の数(試合の開始時にホストが決めた値。なければ FLOW の初期値)
 function dropN(ph){const k=FLOW.slice(0,ph).filter(f=>f.k==='drop').length,v=match&&match.balls&&match.balls[k];return v>0?v:FLOW[ph].n}
+let lastWin=null; // 前の試合の勝者 {net,N,ids}。メニューに戻ると消える
 function startMatch(N,cfg){
   if(live)return;
   cfg=cfg||{N:N||world.N,grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap,timer:ui.offTimer,gb:goalBlock,balls:ui.balls.slice()};
   if(cfg.rs)Object.assign(RS,cfg.rs);if(cfg.gb!=null)goalBlock=!!cfg.gb;
   world=newWorld(cfg.N,cfg.grid);world.seed=cfg.wseed;
-  match={ph:0,turn:0,order:[],seed:cfg.seed,base:Math.floor(rng(cfg.seed,7,0,0)*cfg.N),gap:cfg.gap,q:[],bags:0,dropping:false,done:false,
-    net:!!cfg.net,me:cfg.net?cfg.me:-1,names:cfg.names||null,acts:[],gone:[],wait:false,lost:'',limit:cfg.net||cfg.timer?TURN_SEC:0,tStart:0,
+  // オンラインの席(色と順番)は入った順ではなく、ホストが配る種 ord から並べ替える。seat[ネットの番号]=席。再戦のたびに引き直す
+  const seat=[...Array(cfg.N).keys()];if(cfg.net&&cfg.ord!=null)for(let i=cfg.N-1;i>0;i--){const j=Math.floor(rng(cfg.ord,5,i,0)*(i+1));const t=seat[i];seat[i]=seat[j];seat[j]=t}
+  const names=cfg.names?(()=>{const a=[];cfg.names.forEach((n,i)=>{a[seat[i]]=n});return a})():null;
+  // 再戦なら前回の勝者(オンラインはネットの番号で覚えている)の名前に👑
+  const prev=lastWin&&lastWin.net===!!cfg.net&&lastWin.N===cfg.N?lastWin.ids.map(id=>cfg.net?seat[id]:id):[];
+  match={seat,host:!!cfg.net&&cfg.me===0,prev,ph:0,turn:0,order:[],seed:cfg.seed,base:Math.floor(rng(cfg.seed,7,0,0)*cfg.N),gap:cfg.gap,q:[],bags:0,dropping:false,done:false,
+    net:!!cfg.net,me:cfg.net?seat[cfg.me]:-1,names,acts:[],gone:[],wait:false,lost:'',limit:cfg.net||cfg.timer?TURN_SEC:0,tStart:0,
     balls:(Array.isArray(cfg.balls)?cfg.balls:[]).slice(0,2).map(v=>Math.max(1,Math.min(60,v|0)))};
   $('winPop').hidden=true;ui.stamp=null;
   ui.ghosts=[];drawGhosts();clearPieceObjs();gridChanged();buildDividers();drawFace();openSheet(null);showHome(null);enterPhase(0);
 }
 function enterPhase(ph){
   match.ph=ph;match.dropping=false;undoS=[];redoS=[];cancelPend();
-  if(ph>=FLOW.length){match.done=true;ui.tool='aim';changed();drawFace();winFx();return}
+  if(ph>=FLOW.length){match.done=true;lastWin={net:match.net,N:world.N,ids:winners().map(s=>match.net?match.seat.indexOf(s):s)};ui.tool='aim';changed();drawFace();winFx();return}
   const f=FLOW[ph];if(f.k==='place'){match.order=phaseOrder(ph);match.turn=0;beginTurn()}else ui.tool='aim';
   changed();
 }
@@ -652,7 +663,7 @@ function applyAct(a){
     world.pieces.push(p);if(f.what==='t')match.q.splice(match.q.indexOf(kind),1);
     if(a.by===ui.owner){ui.pend=null;setHint('');ui.touchPrev=null}SFX.play('place',{x:gimCenterAny(p)});changed();afterPlace()}
   else if(a.k==='pass')afterPlace();
-  else if(a.k==='drop'){if(f.k!=='drop'||match.dropping||a.ph!==match.ph||(match.net&&a.by!==0))return;startDrop()}
+  else if(a.k==='drop'){if(f.k!=='drop'||match.dropping||a.ph!==match.ph||(match.net&&!a.host))return;startDrop()}
   refreshUI();
 }
 const gimCenterAny=p=>isTet(p.kind)?gridOf(world).center(p.cells[0].c,p.cells[0].r)[0]:gimCenter(p,world.grid)[0];
@@ -665,7 +676,7 @@ function pumpActs(){
 const placePh=()=>inMatch()&&FLOW[match.ph].k==='place';
 function matchPass(){if(!myTurn()||live)return;act({k:'pass',by:curPlayer(),tk:turnKey()})}
 // 玉を落とすのはホストだけ(オフラインは誰でも)
-const canDrop=()=>!match.net||match.me===0;
+const canDrop=()=>!match.net||match.host;
 function matchDrop(){if(!inMatch()||FLOW[match.ph].k!=='drop'||match.dropping||live||!canDrop())return;act({k:'drop',ph:match.ph,by:match.net?match.me:0})}
 function startDrop(){
   match.dropping=true;cancelPend();
@@ -675,7 +686,7 @@ function startDrop(){
   if(g===0){while(live.q.length&&live.q[0].t<=live.t){const z=live.q.shift();fireNow(z.s,z.d)}}
   if(ui.speed===0)runInstant();
 }
-function exitMatch(){if(live)return;$('winPop').hidden=true;ui.stamp=null;if(match&&match.net)window.NET.leave();match=null;cancelPend();ui.tool=tetKinds()[2];drawFace();changed()}
+function exitMatch(){if(live)return;lastWin=null;$('winPop').hidden=true;ui.stamp=null;if(match&&match.net)window.NET.leave();match=null;cancelPend();ui.tool=tetKinds()[2];drawFace();changed()}
 function renderBanner(){
   const el=$('banner');if(!match){if(!el.hidden){el.hidden=true;fit()}return}
   const dot=i=>`<b class="dot" style="--c:${PC[i]}"></b>`,step=`<span class="ph">${Math.min(match.ph+1,FLOW.length)}/${FLOW.length}</span>`;let h;
@@ -812,22 +823,23 @@ function goHome(){
   if(match)exitMatch();if(lobby){window.NET.leave();lobby=null}showHome('top');
 }
 function again(){if(!match)return;if(!match.net)return startMatch(world.N);if(window.NET.isHost)netStart()}
-function netStart(){window.NET.start({balls:ui.balls.slice(),grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap,gb:goalBlock,rs:Object.fromEntries(PARAMS.map(p=>[p[0],RS[p[0]]]))})}
+function netStart(){window.NET.start({ord:(Math.random()*2147483647)|0,balls:ui.balls.slice(),grid:world.grid,seed:(Math.random()*2147483647)|0,wseed:(Math.random()*100000)|0,gap:ui.rdGap,gb:goalBlock,rs:Object.fromEntries(PARAMS.map(p=>[p[0],RS[p[0]]]))})}
 function renderLobby(){if(!lobby)return;const L=lobby;$('lCode').textContent=window.NET.code;$('lCount').textContent=`${L.names.length}人 / 最大4人`;
-  $('lList').innerHTML=L.names.map((n,i)=>`<li><b class="dot" style="--c:${PC[i]}"></b><span>${esc(n)}</span>${i===0?'<em>ホスト</em>':''}${i===L.me?'<em class="me">あなた</em>':''}</li>`).join('');
-  $('lStart').hidden=!L.host;$('lBalls').hidden=!L.host;$('lStart').disabled=L.names.length<2;$('lMsg').textContent=L.host?(L.names.length<2?'2人以上集まると開始できます':'そろったら「開始する」'):'ホストの開始を待っています…'}
+  $('lList').innerHTML=L.names.map((n,i)=>`<li><b class="dot" style="--c:#c9cfe6"></b><span>${esc(n)}</span>${i===0?'<em>ホスト</em>':''}${i===L.me?'<em class="me">あなた</em>':''}</li>`).join('');
+  $('lStart').hidden=!L.host;$('lBalls').hidden=!L.host;$('lStart').disabled=L.names.length<2;$('lMsg').textContent=(L.host?(L.names.length<2?'2人以上集まると開始できます':'そろったら「開始する」'):'ホストの開始を待っています…')+'(色と順番は開始時にランダムで決まります)'}
 const netH={
   lobby(names,me,host){lobby={names,me,host};if(!match||match.done||match.lost){if(match)exitMatchQuiet();showHome('lobby');renderLobby()}},
-  start(cfg){lobby=lobby||{names:cfg.names,me:cfg.me,host:cfg.me===0};if(match&&live)return;match=null;startMatch(0,cfg);notice(`対戦開始!あなたは${PN[cfg.me]}です`)},
-  act(a){if(match&&match.net)match.acts.push(a)},
-  left(i){if(lobby&&lobby.names)notice(`${lobby.names[i]||PN[i]}が抜けました`);if(match&&match.net){match.gone[i]=true;refreshUI()}},
+  start(cfg){lobby=lobby||{names:cfg.names,me:cfg.me,host:cfg.me===0};if(match&&live)return;match=null;startMatch(0,cfg);notice(`対戦開始!あなたは${PN[match.me]}です`)},
+  // 届いた行動の by はネットの番号(ホストが付ける)なので席に直す。ホストの代わりのパス(proxy)は最初から席。落とせるのはホストだけなので host を覚えておく
+  act(a){if(match&&match.net){a.host=a.by===0&&!a.proxy;if(!a.proxy)a.by=match.seat[a.by]??a.by;match.acts.push(a)}},
+  left(i){if(lobby&&lobby.names)notice(`${lobby.names[i]||PN[i]}が抜けました`);if(match&&match.net){match.gone[match.seat[i]??i]=true;refreshUI()}},
   closed(m){if(match&&match.net&&!match.done){match.lost=m;refreshUI()}else if(!$('home').hidden||lobby){lobby=null;showHome('on');$('hMsg').textContent=m}else notice(m)},
   error(m){lobby=null;showHome('on');$('hMsg').textContent=m;$('hJoin').disabled=false},
-  cursor(i,c){if(match&&match.net)match.rc={i,c}},
-  stamp(i,st){if(match&&match.net)showStamp(st,i)},
+  cursor(i,c){if(match&&match.net)match.rc={i:match.seat[i]??i,c}},
+  stamp(i,st){if(match&&match.net)showStamp(st,match.seat[i]??i)},
   desync(){notice('⚠ 同期ずれを検出しました(結果が端末ごとに違います)')}
 };
-function exitMatchQuiet(){$('winPop').hidden=true;ui.stamp=null;match=null;cancelPend();ui.tool=tetKinds()[2];drawFace();changed()}
+function exitMatchQuiet(){lastWin=null;$('winPop').hidden=true;ui.stamp=null;match=null;cancelPend();ui.tool=tetKinds()[2];drawFace();changed()}
 $('home').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
   if(g==='lab'){showHome(null);if(match)exitMatch();if(isTet(ui.tool)&&!tetKinds().includes(ui.tool))ui.tool=tetKinds()[2];refreshUI();setStatus('ラボ:自由に置いて試せます')}else showHome(g)});
 $('hNSeg').onclick=e=>{const v=+e.target.dataset.v;if(v){homeN=v;on2('#hNSeg button',x=>+x===v)}};
@@ -907,7 +919,7 @@ function updatePreview(){
   if(!placing()||!q||q.y<GY0-20||q.y>GYB+20||live){if(previewObj){scene.remove(previewObj.g);previewObj=null;previewKey=''}return}
   const g=cellAt(q),msg=checkAt(g.hc,g.hr),key=[world.grid,ui.tool,ui.rot,ui.canV,g.hc,g.hr,ui.owner,!!msg].join(',');
   if(key===previewKey)return;previewKey=key;if(previewObj)scene.remove(previewObj.g);
-  const cd=candidate(g.hc,g.hr);previewObj=buildPiece(cd,world.grid,msg?'#ff3b3b':PC[ui.owner]);previewObj.upd();previewObj.g.position.z+=.05;onTop(previewObj.g);
+  const cd=candidate(g.hc,g.hr);previewObj=buildPiece(cd,world.grid,msg?'#6e7391':PC[ui.owner]); // 置けないときは灰色(赤は赤チームの色と紛らわしいので使わない)previewObj.upd();previewObj.g.position.z+=.05;onTop(previewObj.g);
   addAim(previewObj,cd);
   scene.add(previewObj.g);
   if(!ui.touchPrev)setStatus(msg?msg:'ここに置けます',!!msg,true);

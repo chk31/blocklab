@@ -252,3 +252,19 @@ test('×3の玉:バンパーの得点にも倍率が効き、やり直しゴー�
   expect(r.rf).toBeGreaterThan(0);
   expect([3, null]).toContain(r.goal);
 });
+
+test('ブロックのマスが壊れるとその場に玉が出る(設定で切れる)', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const L = window.__lab;
+    const run = () => {
+      const w = L.newWorld(2, 'sq'), p = L.makePiece(w, 'I', 0, 7, 6, 0); p.cells.forEach((q) => { q.hp = 1; }); w.pieces.push(p);
+      const [x] = L.GRIDS.sq.center(8, 6); L.addBall(w, x, 40, 0, 0);
+      let spawn = 0, n = 0; while (w.balls.length && n < 4000) { L.tick(w); n++; for (const e of w.ev) if (e.t === 'spawn') spawn++; w.ev.length = 0; }
+      return spawn;
+    };
+    const on = run(); L.RS.brkBall = 0; const off = run(); L.RS.brkBall = 1;
+    return { on, off };
+  });
+  expect(r.on).toBeGreaterThan(0);
+  expect(r.off).toBe(0);
+});

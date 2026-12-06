@@ -23,7 +23,7 @@ const step = (p) => p.evaluate(() => {
   const L = window.__lab, m = L.match; if (!m) return 'none'; if (m.done) return 'done'; if (m.wait) return 'wait';
   const f = L.FLOW[m.ph];
   if (f.k === 'drop') {
-    if (m.me === 0) { if (!m.dropping) L.matchDrop(); return 'drop'; }
+    if (m.host) { if (!m.dropping) L.matchDrop(); return 'drop'; }
     // ゲストは落とせない(押しても何も起きない)
     if (!m.dropping) { L.matchDrop(); return m.wait || !document.getElementById('banner').textContent.includes('ホストが落とします') ? 'gbad' : 'drop'; }
     return 'drop';
@@ -49,8 +49,11 @@ test('2人で部屋に入り、1試合の結果が両方で一致する', async 
   for (const p of [A, B]) await p.waitForFunction(() => window.__lab.match && window.__lab.match.net, null, { timeout: 15000 });
   for (const p of [A, B]) await p.evaluate(() => { window.__lab.ui.speed = 0; });
   // 持ち時間:手番の人の時計を30秒進めると、自動でパスされて両方で次の手番になる
+  // 席(色と順番)はホストが配る種で決まり、両方で同じ
+  const seats = await Promise.all([A, B].map((p) => p.evaluate(() => [window.__lab.match.seat, window.__lab.match.names, window.__lab.match.me])));
+  expect(seats[1][0]).toEqual(seats[0][0]); expect(seats[1][1]).toEqual(seats[0][1]); expect(seats[0][2]).not.toBe(seats[1][2]);
   const who = await A.evaluate(() => window.__lab.curPlayer());
-  await (who === 0 ? A : B).evaluate(() => { window.__lab.match.tStart -= 30500; });
+  await (who === seats[0][2] ? A : B).evaluate(() => { window.__lab.match.tStart -= 30500; });
   for (const p of [A, B]) await p.waitForFunction(() => window.__lab.match.turn === 1, null, { timeout: 10000 });
   await expect(A.locator('#banner .tm')).toBeVisible();
   const t0 = Date.now();
@@ -62,7 +65,7 @@ test('2人で部屋に入り、1試合の結果が両方で一致する', async 
   }
   const res = await Promise.all([A, B].map((p) => p.evaluate(() => ({ done: window.__lab.match.done, hash: window.__lab.hashOf(window.__lab.world), tally: window.__lab.world.tally.slice(0, 2), n: window.__lab.world.pieces.length }))));
   expect(res[0].done).toBe(true);
-  expect(res[0].n).toBeGreaterThan(4);
+  expect(res[0].tally[0] + res[0].tally[1]).toBeGreaterThan(0);
   expect(res[1]).toEqual(res[0]);
   // 勝者の演出:両方に結果のカードが出る。1人だけ勝ったなら片方が「あなたの勝ち!」
   const titles = await Promise.all([A, B].map(async (p) => { await expect(p.locator('#winPop')).toBeVisible(); return p.locator('#winPop .wtitle').textContent(); }));
@@ -78,4 +81,8 @@ test('2人で部屋に入り、1試合の結果が両方で一致する', async 
   // もう一度:ホストが押すと同じ2人で次の試合が始まる
   await A.click('#banner [data-a=again]');
   await B.waitForFunction(() => window.__lab.match && !window.__lab.match.done && window.__lab.match.ph === 0, null, { timeout: 15000 });
+  // 再戦:前回の勝者の名前に👑(引き分けなら2人とも)
+  const prev = await B.evaluate(() => window.__lab.match.prev.map((i) => window.__lab.match.names[i]));
+  const winNames = res[0].tally[0] === res[0].tally[1] ? 2 : 1; expect(prev.length).toBe(winNames);
+  await expect(B.locator('#banner')).toBeVisible();
 });
